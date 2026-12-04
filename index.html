@@ -203,7 +203,7 @@
     }
     .actions {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
       gap: 10px;
       margin-top: 12px;
     }
@@ -211,17 +211,7 @@
       background: linear-gradient(135deg, #2563eb, #16a34a);
       border: none;
       color: #fff;
-      padding: 11px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .btn-secondary {
-      background: #121d33;
-      border: 1px solid #26385c;
-      color: #e2e8f0;
-      padding: 11px;
+      padding: 12px;
       border-radius: 12px;
       font-size: 13px;
       font-weight: 700;
@@ -280,7 +270,7 @@
         <div class="key-title" id="keyName">KEY #12</div>
         <span class="status-pill status-active" id="keyStatus">ACTIVE</span>
       </div>
-      <div class="meta-line" id="keyMeta">∞ Бемуҳлат • Назорати лимити API</div>
+      <div class="meta-line" id="keyMeta">∞ Бемуҳлат • Назорати лимити API (Аз бот)</div>
 
       <div class="ring-layout">
         <div class="ring-wrap">
@@ -357,7 +347,6 @@
 
     <div class="actions">
       <button class="btn-primary" type="button" id="toggleEditorBtn">Таҳрири лимит / API</button>
-      <button class="btn-secondary" type="button" id="stepUseBtn">+1 Дархост</button>
     </div>
 
     <form class="editor" id="editorForm">
@@ -513,14 +502,6 @@
 
     document.getElementById("toggleEditorBtn").addEventListener("click", () => {
       document.getElementById("editorForm").classList.toggle("open");
-    });
-
-    document.getElementById("stepUseBtn").addEventListener("click", async () => {
-      const cur = keys[activeIndex];
-      cur.used = (Number(cur.used) || 0) + 1;
-      cur.requests = (Number(cur.requests) || 0) + 1;
-      render();
-      await saveToServer();
     });
 
     document.getElementById("addKeyBtn").addEventListener("click", async () => {

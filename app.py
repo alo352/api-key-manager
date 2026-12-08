@@ -13,11 +13,16 @@ TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}" if BOT_TOKEN else ""
 MASTER_API_URL = os.environ.get("MASTER_API_URL", "https://api.freefirelike.com/like").strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", "").strip()
 
-# Лимити умумии бастаи реселлер (барои санҷиш = 1)
+# Лимити умумии бастаи реселлер
 RESELLER_MAX_REQUESTS = int(os.environ.get("RESELLER_MAX_REQUESTS", "1"))
 
 # Нархи 100 лайк (1 лимит) дар боти реселлер (сомонӣ)
 PRICE_PER_100_LIKES = float(os.environ.get("PRICE_PER_100_LIKES", "1.5"))
+
+# Танзимоти Upstash Redis барои нигоҳдории доимии баланс ва лимит пас аз Redeploy
+UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
+UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
+REDIS_STATE_KEY = os.environ.get("REDIS_STATE_KEY", "auto_like_tj_state").strip()
 
 STATE_FILE = os.environ.get("STATE_FILE", "/tmp/auto_like_tj_state.json")
 
@@ -50,7 +55,32 @@ BACK_ONLY_KEYBOARD = {
 }
 
 
-def load_state() -> dict:
+def _redis_enabled() -> bool:
+    return bool(UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN)
+
+
+def _redis_get(key: str) -> str | None:
+    resp = requests.get(
+        f"{UPSTASH_REDIS_REST_URL}/get/{key}",
+        headers={"Authorization": f"Bearer {UPSTASH_REDIS_REST_TOKEN}"},
+        timeout=10,
+    )
+    resp.raise_for_status()
+    data = resp.json()
+    return data.get("result")
+
+
+def _redis_set(key: str, value: str) -> None:
+    resp = requests.post(
+        f"{UPSTASH_REDIS_REST_URL}/set/{key}",
+        headers={"Authorization": f"Bearer {UPSTASH_REDIS_REST_TOKEN}"},
+        data=value.encode("utf-8"),
+        timeout=10,
+    )
+    resp.raise_for_status()
+
+
+def _load_file_state() -> dict:
     if not os.path.exists(STATE_FILE):
         return {"reseller_used": 0, "users": {}}
     try:
@@ -64,9 +94,40 @@ def load_state() -> dict:
         return {"reseller_used": 0, "users": {}}
 
 
-def save_state(state: dict) -> None:
+def _save_file_state(state: dict) -> None:
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False)
+
+
+def load_state() -> dict:
+    if _redis_enabled():
+        try:
+            raw = _redis_get(REDIS_STATE_KEY)
+            if raw:
+                data = json.loads(raw) if isinstance(raw, str) else raw
+                if isinstance(data, dict):
+                    return {
+                        "reseller_used": int(data.get("reseller_used", 0)),
+                        "users": data.get("users", {}),
+                    }
+            return {"reseller_used": 0, "users": {}}
+        except Exception:
+            return _load_file_state()
+    return _load_file_state()
+
+
+def save_state(state: dict) -> None:
+    payload = {
+        "reseller_used": int(state.get("reseller_used", 0)),
+        "users": state.get("users", {}),
+    }
+    if _redis_enabled():
+        try:
+            _redis_set(REDIS_STATE_KEY, json.dumps(payload, ensure_ascii=False))
+            return
+        except Exception:
+            pass
+    _save_file_state(payload)
 
 
 def get_user(state: dict, tg_user_id: int) -> dict:

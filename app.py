@@ -1,0 +1,347 @@
+import json
+import math
+import os
+import requests
+from flask import Flask, request
+
+app = Flask(__name__)
+
+# Маълумоти ҳассос аз Environment Variables-и Vercel гирифта мешаванд
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}" if BOT_TOKEN else ""
+
+MASTER_API_URL = os.environ.get("MASTER_API_URL", "https://api.freefirelike.com/like").strip()
+MASTER_API_KEY = os.environ.get("MASTER_API_KEY", "").strip()
+
+# Лимити умумии бастаи реселлер (барои санҷиш = 1)
+RESELLER_MAX_REQUESTS = int(os.environ.get("RESELLER_MAX_REQUESTS", "1"))
+
+# Нархи 100 лайк (1 лимит) дар боти реселлер (сомонӣ)
+PRICE_PER_100_LIKES = float(os.environ.get("PRICE_PER_100_LIKES", "1.5"))
+
+STATE_FILE = os.environ.get("STATE_FILE", "/tmp/auto_like_tj_state.json")
+
+MAIN_KEYBOARD = {
+    "keyboard": [
+        [{"text": "❤️ Лайки FF"}, {"text": "⭐ Stars"}],
+        [{"text": "💎 Premium"}, {"text": "💰 Пур кардан"}],
+        [{"text": "💳 Баланси ман"}, {"text": "👤 Профили ман"}],
+        [{"text": "👥 Реферал"}, {"text": "📜 Қонунҳо"}],
+        [{"text": "🆘 Админ"}],
+    ],
+    "resize_keyboard": True,
+}
+
+LIKE_MENU_KEYBOARD = {
+    "keyboard": [
+        [{"text": "❤️ 200 лайк — 3 с."}],
+        [{"text": "📅 Ҳафтаина 1400 лайк — 23 с."}],
+        [{"text": "✍️ Миқдори дилхоҳ"}],
+        [{"text": "⬅️ Бозгашт"}],
+    ],
+    "resize_keyboard": True,
+}
+
+BACK_ONLY_KEYBOARD = {
+    "keyboard": [
+        [{"text": "⬅️ Бозгашт"}],
+    ],
+    "resize_keyboard": True,
+}
+
+
+def load_state() -> dict:
+    if not os.path.exists(STATE_FILE):
+        return {"reseller_used": 0, "users": {}}
+    try:
+        with open(STATE_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return {
+                "reseller_used": int(data.get("reseller_used", 0)),
+                "users": data.get("users", {}),
+            }
+    except Exception:
+        return {"reseller_used": 0, "users": {}}
+
+
+def save_state(state: dict) -> None:
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False)
+
+
+def get_user(state: dict, tg_user_id: int) -> dict:
+    uid_key = str(tg_user_id)
+    if uid_key not in state["users"]:
+        state["users"][uid_key] = {
+            "balance": 10.0,
+            "step": None,
+            "pending_likes": 0,
+            "pending_price": 0.0,
+            "pending_reqs": 0,
+        }
+    return state["users"][uid_key]
+
+
+def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> None:
+    if not TG_API:
+        return
+    payload = {
+        "chat_id": chat_id,
+        "text": text,
+        "parse_mode": "HTML",
+        "reply_markup": reply_markup if reply_markup is not None else MAIN_KEYBOARD,
+    }
+    try:
+        requests.post(f"{TG_API}/sendMessage", json=payload, timeout=10)
+    except Exception:
+        pass
+
+
+def call_master_api(ff_uid: str) -> dict:
+    if not MASTER_API_URL or not MASTER_API_KEY:
+        return {"error": "Missing API configuration"}
+    try:
+        resp = requests.get(
+            MASTER_API_URL,
+            params={"key": MASTER_API_KEY, "uid": ff_uid},
+            timeout=25,
+        )
+        return resp.json()
+    except Exception as e:
+        return {"error": str(e)}
+
+
+def execute_like_order(
+    chat_id: int,
+    tg_user_id: int,
+    ff_uid: str,
+    likes: int,
+    price: float,
+    needed_reqs: int,
+) -> None:
+    state = load_state()
+    user = get_user(state, tg_user_id)
+
+    reseller_remaining = max(0, RESELLER_MAX_REQUESTS - int(state["reseller_used"]))
+    if reseller_remaining <= 0:
+        user["step"] = None
+        save_state(state)
+        send_message(
+            chat_id,
+            "⛔ Лимити умумии бастаи реселлер тамом шуд. Лайк равон карда намешавад.",
+            MAIN_KEYBOARD,
+        )
+        return
+
+    if reseller_remaining < needed_reqs:
+        user["step"] = None
+        save_state(state)
+        send_message(
+            chat_id,
+            f"⚠️ Барои ин фармоиш <b>{needed_reqs}</b> дархост (лимит) лозим аст, аммо танҳо <b>{reseller_remaining}</b> лимит боқӣ мондааст.",
+            MAIN_KEYBOARD,
+        )
+        return
+
+    balance = float(user.get("balance", 0.0))
+    if balance < price:
+        user["step"] = None
+        save_state(state)
+        send_message(
+            chat_id,
+            f"❌ Дар баланси шумо маблағ кофӣ нест.\n"
+            f"Лозим: <b>{price:.1f} с.</b> | Баланси шумо: <b>{balance:.1f} с.</b>",
+            MAIN_KEYBOARD,
+        )
+        return
+
+    success_reqs = 0
+    total_likes_given = 0
+
+    for _ in range(needed_reqs):
+        api_res = call_master_api(ff_uid)
+        if isinstance(api_res, dict) and "error" not in api_res:
+            success_reqs += 1
+            try:
+                total_likes_given += int(api_res.get("LikesGivenByAPI", 0))
+            except Exception:
+                pass
+
+    if success_reqs > 0:
+        state["reseller_used"] = int(state["reseller_used"]) + success_reqs
+        actual_price = round((price / needed_reqs) * success_reqs, 2)
+        user["balance"] = round(max(0.0, balance - actual_price), 2)
+        user["step"] = None
+        save_state(state)
+
+        new_rem = max(0, RESELLER_MAX_REQUESTS - int(state["reseller_used"]))
+        send_message(
+            chat_id,
+            f"✅ <b>Фармоиш иҷро шуд!</b>\n"
+            f"🆔 ID: <code>{ff_uid}</code>\n"
+            f"❤️ Лайк: <b>{likes}</b> (аз API: <b>{total_likes_given}</b>)\n"
+            f"💸 Сарф шуд: <b>{actual_price:.1f} с.</b> | Баланс: <b>{user['balance']:.1f} с.</b>\n"
+            f"📊 Лимити боқимондаи реселлер: <b>{new_rem}</b> / {RESELLER_MAX_REQUESTS}",
+            MAIN_KEYBOARD,
+        )
+    else:
+        user["step"] = None
+        save_state(state)
+        send_message(
+            chat_id,
+            "❌ Ҳангоми муроҷиат ба сервер хатогӣ рух дод. Баланс ва лимит кам нашуданд.",
+            MAIN_KEYBOARD,
+        )
+
+
+@app.route("/", methods=["GET"])
+def home():
+    return "Reseller bot webhook is active."
+
+
+@app.route("/webhook", methods=["POST"])
+def webhook():
+    update = request.get_json(silent=True) or {}
+    message = update.get("message") or update.get("edited_message")
+    if not message:
+        return "ok", 200
+
+    chat_id = message["chat"]["id"]
+    tg_user_id = message.get("from", {}).get("id", chat_id)
+    first_name = message.get("from", {}).get("first_name", "корбар")
+    text = (message.get("text") or "").strip()
+
+    state = load_state()
+    user = get_user(state, tg_user_id)
+
+    if text == "/start":
+        user["step"] = None
+        save_state(state)
+        send_message(
+            chat_id,
+            f"👋 Хуш омадед, {first_name}, ба боти <b>AUTO Like TJ</b>! ✨\n\n"
+            f"🆔 ID-и шумо: <code>{tg_user_id}</code>\n\n"
+            f"⚡️ Лайкҳои Free Fire ва хизматҳои Telegram\n"
+            f"💳 Пардохти осон\n\n"
+            f"👇 Аз меню интихоб кунед",
+            MAIN_KEYBOARD,
+        )
+        return "ok", 200
+
+    if text == "⬅️ Бозгашт":
+        user["step"] = None
+        save_state(state)
+        send_message(chat_id, "👇 Аз меню интихоб кунед", MAIN_KEYBOARD)
+        return "ok", 200
+
+    if text == "❤️ Лайки FF":
+        user["step"] = "choosing_pack"
+        save_state(state)
+        send_message(
+            chat_id,
+            "• Лимит: камаш 200 лайк дар як фармоиш.\n"
+            "• ID-ро бодиққат нависед.\n"
+            "Барои хато ё риоя накардани қонунҳо мо ҷавобгар нестем.\n\n"
+            "Бастаро интихоб кунед:",
+            LIKE_MENU_KEYBOARD,
+        )
+        return "ok", 200
+
+    if text == "❤️ 200 лайк — 3 с.":
+        user["step"] = "waiting_ff_uid"
+        user["pending_likes"] = 200
+        user["pending_price"] = 3.0
+        user["pending_reqs"] = 2
+        save_state(state)
+        send_message(chat_id, "🆔 ID-и Free Fire-ро нависед:", BACK_ONLY_KEYBOARD)
+        return "ok", 200
+
+    if text == "📅 Ҳафтаина 1400 лайк — 23 с.":
+        user["step"] = "waiting_ff_uid"
+        user["pending_likes"] = 1400
+        user["pending_price"] = 23.0
+        user["pending_reqs"] = 14
+        save_state(state)
+        send_message(chat_id, "🆔 ID-и Free Fire-ро нависед:", BACK_ONLY_KEYBOARD)
+        return "ok", 200
+
+    if text == "✍️ Миқдори дилхоҳ":
+        user["step"] = "waiting_custom_likes"
+        save_state(state)
+        send_message(
+            chat_id,
+            f"✍️ Миқдори лайкро нависед (масалан <code>200</code>, <code>300</code>, <code>500</code>):\n"
+            f"Нарх: <b>{PRICE_PER_100_LIKES:.1f} с.</b> барои ҳар 100 лайк (1 лимит).",
+            BACK_ONLY_KEYBOARD,
+        )
+        return "ok", 200
+
+    if text == "💳 Баланси ман":
+        rem = max(0, RESELLER_MAX_REQUESTS - int(state["reseller_used"]))
+        send_message(
+            chat_id,
+            f"💳 Баланси шумо: <b>{float(user.get('balance', 0.0)):.1f} с.</b>\n"
+            f"📊 Лимити боқимондаи бастаи реселлер: <b>{rem}</b> / {RESELLER_MAX_REQUESTS}",
+            MAIN_KEYBOARD,
+        )
+        return "ok", 200
+
+    if text == "👤 Профили ман":
+        send_message(
+            chat_id,
+            f"👤 Профили шумо:\n"
+            f"🆔 ID: <code>{tg_user_id}</code>\n"
+            f"💳 Баланс: <b>{float(user.get('balance', 0.0)):.1f} с.</b>",
+            MAIN_KEYBOARD,
+        )
+        return "ok", 200
+
+    if text in {"⭐ Stars", "💎 Premium", "💰 Пур кардан", "👥 Реферал", "📜 Қонунҳо", "🆘 Админ"}:
+        send_message(chat_id, f"ℹ️ Бахши <b>{text}</b> фаъол аст.", MAIN_KEYBOARD)
+        return "ok", 200
+
+    if user.get("step") == "waiting_custom_likes":
+        if not text.isdigit():
+            send_message(chat_id, "❌ Танҳо рақам ворид кунед (масалан <code>200</code>):", BACK_ONLY_KEYBOARD)
+            return "ok", 200
+
+        likes = int(text)
+        if likes < 100:
+            send_message(chat_id, "❌ Ҳадди ақал <code>100</code> лайк ворид кунед:", BACK_ONLY_KEYBOARD)
+            return "ok", 200
+
+        needed_reqs = math.ceil(likes / 100)
+        calc_price = round(needed_reqs * PRICE_PER_100_LIKES, 2)
+
+        user["step"] = "waiting_ff_uid"
+        user["pending_likes"] = likes
+        user["pending_price"] = calc_price
+        user["pending_reqs"] = needed_reqs
+        save_state(state)
+
+        send_message(
+            chat_id,
+            f"📦 <b>{likes}</b> лайк (<b>{needed_reqs}</b> лимит, нарх: <b>{calc_price:.1f} с.</b>)\n"
+            f"🆔 ID-и Free Fire-ро нависед:",
+            BACK_ONLY_KEYBOARD,
+        )
+        return "ok", 200
+
+    if user.get("step") == "waiting_ff_uid":
+        if not text.isdigit():
+            send_message(chat_id, "❌ ID-и Free Fire бояд фақат рақам бошад. Дубора нависед:", BACK_ONLY_KEYBOARD)
+            return "ok", 200
+
+        ff_uid = text
+        likes = int(user.get("pending_likes", 200))
+        price = float(user.get("pending_price", 3.0))
+        needed_reqs = int(user.get("pending_reqs", 2))
+
+        execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs)
+        return "ok", 200
+
+    return "ok", 200
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000)

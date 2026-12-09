@@ -44,6 +44,10 @@ REDIS_STATE_KEY = os.environ.get("REDIS_STATE_KEY", "auto_like_tj_state").strip(
 
 STATE_FILE = os.environ.get("STATE_FILE", "/tmp/auto_like_tj_state.json")
 
+REMOVE_KEYBOARD = {
+    "remove_keyboard": True,
+}
+
 MAIN_INLINE_KEYBOARD = {
     "inline_keyboard": [
         [
@@ -180,9 +184,9 @@ def get_user(state: dict, tg_user_id: int) -> dict:
     return state["users"][uid_key]
 
 
-def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> None:
+def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> dict | None:
     if not TG_API:
-        return
+        return None
     payload = {
         "chat_id": chat_id,
         "text": text,
@@ -190,9 +194,31 @@ def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> N
         "reply_markup": reply_markup if reply_markup is not None else MAIN_INLINE_KEYBOARD,
     }
     try:
-        requests.post(f"{TG_API}/sendMessage", json=payload, timeout=10)
+        resp = requests.post(f"{TG_API}/sendMessage", json=payload, timeout=10)
+        return resp.json()
+    except Exception:
+        return None
+
+
+def delete_message(chat_id: int, message_id: int) -> None:
+    if not TG_API or not message_id:
+        return
+    try:
+        requests.post(
+            f"{TG_API}/deleteMessage",
+            json={"chat_id": chat_id, "message_id": message_id},
+            timeout=10,
+        )
     except Exception:
         pass
+
+
+def clear_bottom_keyboard(chat_id: int) -> None:
+    res = send_message(chat_id, "⌨️", REMOVE_KEYBOARD)
+    if isinstance(res, dict) and res.get("ok"):
+        msg_id = res.get("result", {}).get("message_id")
+        if msg_id:
+            delete_message(chat_id, msg_id)
 
 
 def answer_callback(callback_query_id: str) -> None:
@@ -331,7 +357,6 @@ def home():
 def webhook():
     update = request.get_json(silent=True) or {}
 
-    # 1. Коркарди тугмаҳои Inline (мисли расми 1)
     callback_query = update.get("callback_query")
     if callback_query:
         cq_id = callback_query.get("id", "")
@@ -465,7 +490,6 @@ def webhook():
 
         return "ok", 200
 
-    # 2. Коркарди паёмҳои матнӣ ва чекҳо
     message = update.get("message") or update.get("edited_message")
     if not message:
         return "ok", 200
@@ -480,7 +504,6 @@ def webhook():
     state = load_state()
     user = get_user(state, tg_user_id)
 
-    # Фармони админ барои зиёд кардани баланси корбар: /addbal USER_ID AMOUNT
     if text.startswith("/addbal"):
         if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
             send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", MAIN_INLINE_KEYBOARD)
@@ -528,6 +551,7 @@ def webhook():
     if text == "/start":
         user["step"] = None
         save_state(state)
+        clear_bottom_keyboard(chat_id)
         send_message(
             chat_id,
             f"👋 Хуш омадед, {first_name}, ба боти <b>AUTO Like TJ</b>! ✨\n\n"

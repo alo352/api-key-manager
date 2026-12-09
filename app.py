@@ -19,6 +19,13 @@ RESELLER_MAX_REQUESTS = int(os.environ.get("RESELLER_MAX_REQUESTS", "1"))
 # Нархи 100 лайк (1 лимит) дар боти реселлер (сомонӣ)
 PRICE_PER_100_LIKES = float(os.environ.get("PRICE_PER_100_LIKES", "1.5"))
 
+# Танзимоти админ ва реквизитҳои пуркунии баланс
+ADMIN_ID = os.environ.get("ADMIN_ID", "").strip()
+MIN_TOPUP_AMOUNT = float(os.environ.get("MIN_TOPUP_AMOUNT", "10"))
+PAYMENT_BANK = os.environ.get("PAYMENT_BANK", "Душанбе Сити").strip()
+PAYMENT_HOLDER = os.environ.get("PAYMENT_HOLDER", "Соҳиби корт").strip()
+PAYMENT_CARD = os.environ.get("PAYMENT_CARD", "9762000239541922").strip()
+
 # Танзимоти Upstash Redis барои нигоҳдории доимии баланс ва лимит пас аз Redeploy
 UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
 UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
@@ -42,6 +49,14 @@ LIKE_MENU_KEYBOARD = {
         [{"text": "❤️ 200 лайк — 3 с."}],
         [{"text": "📅 Ҳафтаина 1400 лайк — 23 с."}],
         [{"text": "✍️ Миқдори дилхоҳ"}],
+        [{"text": "⬅️ Бозгашт"}],
+    ],
+    "resize_keyboard": True,
+}
+
+TOPUP_CONFIRM_KEYBOARD = {
+    "keyboard": [
+        [{"text": "✅ Пардохт кардам"}],
         [{"text": "⬅️ Бозгашт"}],
     ],
     "resize_keyboard": True,
@@ -139,6 +154,7 @@ def get_user(state: dict, tg_user_id: int) -> dict:
             "pending_likes": 0,
             "pending_price": 0.0,
             "pending_reqs": 0,
+            "pending_topup": 0.0,
         }
     return state["users"][uid_key]
 
@@ -154,6 +170,23 @@ def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> N
     }
     try:
         requests.post(f"{TG_API}/sendMessage", json=payload, timeout=10)
+    except Exception:
+        pass
+
+
+def forward_message(to_chat_id: int, from_chat_id: int, message_id: int) -> None:
+    if not TG_API:
+        return
+    try:
+        requests.post(
+            f"{TG_API}/forwardMessage",
+            json={
+                "chat_id": to_chat_id,
+                "from_chat_id": from_chat_id,
+                "message_id": message_id,
+            },
+            timeout=10,
+        )
     except Exception:
         pass
 
@@ -270,10 +303,57 @@ def webhook():
     chat_id = message["chat"]["id"]
     tg_user_id = message.get("from", {}).get("id", chat_id)
     first_name = message.get("from", {}).get("first_name", "корбар")
+    message_id = message.get("message_id")
     text = (message.get("text") or "").strip()
+    has_media = bool(message.get("photo") or message.get("document"))
 
     state = load_state()
     user = get_user(state, tg_user_id)
+
+    # Фармони админ барои зиёд кардани баланси корбар: /addbal USER_ID AMOUNT
+    if text.startswith("/addbal"):
+        if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
+            send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", MAIN_KEYBOARD)
+            return "ok", 200
+
+        parts = text.split()
+        if len(parts) != 3 or not parts[1].isdigit():
+            send_message(
+                chat_id,
+                "⚠️ Истифодаи дуруст: <code>/addbal USER_ID 10</code>",
+                MAIN_KEYBOARD,
+            )
+            return "ok", 200
+
+        target_uid = parts[1]
+        try:
+            amount = float(parts[2].replace(",", "."))
+        except ValueError:
+            send_message(chat_id, "❌ Маблағ бояд рақам бошад (масалан <code>10</code> ё <code>5.5</code>).", MAIN_KEYBOARD)
+            return "ok", 200
+
+        if amount <= 0:
+            send_message(chat_id, "❌ Маблағ бояд аз 0 калон бошад.", MAIN_KEYBOARD)
+            return "ok", 200
+
+        target_user = get_user(state, int(target_uid))
+        new_bal = round(float(target_user.get("balance", 0.0)) + amount, 2)
+        target_user["balance"] = new_bal
+        save_state(state)
+
+        send_message(
+            chat_id,
+            f"✅ Баланси корбари <code>{target_uid}</code> <b>+{amount:.1f} с.</b> зиёд шуд.\n"
+            f"💳 Баланси нав: <b>{new_bal:.1f} с.</b>",
+            MAIN_KEYBOARD,
+        )
+        send_message(
+            int(target_uid),
+            f"💰 Баланси шумо <b>+{amount:.1f} с.</b> пур карда шуд!\n"
+            f"💳 Баланси кунунӣ: <b>{new_bal:.1f} с.</b>",
+            MAIN_KEYBOARD,
+        )
+        return "ok", 200
 
     if text == "/start":
         user["step"] = None
@@ -293,6 +373,102 @@ def webhook():
         user["step"] = None
         save_state(state)
         send_message(chat_id, "👇 Аз меню интихоб кунед", MAIN_KEYBOARD)
+        return "ok", 200
+
+    if text == "💰 Пур кардан":
+        user["step"] = "waiting_topup_amount"
+        save_state(state)
+        send_message(
+            chat_id,
+            f"Чанд сомонӣ пур мекунед?\n(ҳадди ақал {int(MIN_TOPUP_AMOUNT) if MIN_TOPUP_AMOUNT.is_integer() else MIN_TOPUP_AMOUNT})",
+            BACK_ONLY_KEYBOARD,
+        )
+        return "ok", 200
+
+    if user.get("step") == "waiting_topup_amount":
+        try:
+            amount = float(text.replace(",", "."))
+        except ValueError:
+            send_message(
+                chat_id,
+                f"❌ Танҳо рақам ворид кунед (ҳадди ақал {int(MIN_TOPUP_AMOUNT) if MIN_TOPUP_AMOUNT.is_integer() else MIN_TOPUP_AMOUNT}):",
+                BACK_ONLY_KEYBOARD,
+            )
+            return "ok", 200
+
+        if amount < MIN_TOPUP_AMOUNT:
+            send_message(
+                chat_id,
+                f"❌ Ҳадди ақал <b>{int(MIN_TOPUP_AMOUNT) if MIN_TOPUP_AMOUNT.is_integer() else MIN_TOPUP_AMOUNT}</b> сомонӣ ворид кунед:",
+                BACK_ONLY_KEYBOARD,
+            )
+            return "ok", 200
+
+        user["pending_topup"] = round(amount, 2)
+        user["step"] = "waiting_topup_receipt"
+        save_state(state)
+
+        send_message(
+            chat_id,
+            f"💰 Маблағ: <b>{amount:.1f} с.</b>\n"
+            f"🏦 {PAYMENT_BANK}\n"
+            f"👤 Соҳиб: {PAYMENT_HOLDER}\n"
+            f"💳 Корт (барои копия пахш кунед):\n"
+            f"<code>{PAYMENT_CARD}</code>\n\n"
+            f"⚠️ Агар тугмаи пардохт худаш ба барнома набарад, рақами корт-ро копия кунед, барномаи бонкро кушоед, пардохт кунед ва чекро ба ҳамин бот партоед 📸",
+            TOPUP_CONFIRM_KEYBOARD,
+        )
+        return "ok", 200
+
+    if user.get("step") == "waiting_topup_receipt":
+        amount = float(user.get("pending_topup", MIN_TOPUP_AMOUNT))
+        if has_media and message_id:
+            if ADMIN_ID and ADMIN_ID.isdigit():
+                send_message(
+                    int(ADMIN_ID),
+                    f"📥 <b>Дархости пуркунии баланс</b>\n"
+                    f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
+                    f"💰 Маблағ: <b>{amount:.1f} с.</b>\n"
+                    f"Барои тасдиқ фиристед: <code>/addbal {tg_user_id} {amount:g}</code>",
+                    MAIN_KEYBOARD,
+                )
+                forward_message(int(ADMIN_ID), chat_id, message_id)
+
+            user["step"] = None
+            save_state(state)
+            send_message(
+                chat_id,
+                f"✅ Чек қабул шуд! Дархости пуркунии <b>{amount:.1f} с.</b> ба админ фиристода шуд.\n"
+                f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
+                MAIN_KEYBOARD,
+            )
+            return "ok", 200
+
+        if text == "✅ Пардохт кардам":
+            if ADMIN_ID and ADMIN_ID.isdigit():
+                send_message(
+                    int(ADMIN_ID),
+                    f"📥 <b>Дархости пуркунии баланс (бе расм)</b>\n"
+                    f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
+                    f"💰 Маблағ: <b>{amount:.1f} с.</b>\n"
+                    f"Барои тасдиқ фиристед: <code>/addbal {tg_user_id} {amount:g}</code>",
+                    MAIN_KEYBOARD,
+                )
+            user["step"] = None
+            save_state(state)
+            send_message(
+                chat_id,
+                f"✅ Тасдиқ шуд! Агар чек нафиристода бошед, скриншот ё чекро партоед.\n"
+                f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
+                MAIN_KEYBOARD,
+            )
+            return "ok", 200
+
+        send_message(
+            chat_id,
+            "📸 Лутфан расм/чеки пардохтро ба ҳамин бот партоед ё <b>«✅ Пардохт кардам»</b>-ро пахш кунед:",
+            TOPUP_CONFIRM_KEYBOARD,
+        )
         return "ok", 200
 
     if text == "❤️ Лайки FF":
@@ -357,7 +533,7 @@ def webhook():
         )
         return "ok", 200
 
-    if text in {"⭐ Stars", "💎 Premium", "💰 Пур кардан", "👥 Реферал", "📜 Қонунҳо", "🆘 Админ"}:
+    if text in {"⭐ Stars", "💎 Premium", "👥 Реферал", "📜 Қонунҳо", "🆘 Админ"}:
         send_message(chat_id, f"ℹ️ Бахши <b>{text}</b> фаъол аст.", MAIN_KEYBOARD)
         return "ok", 200
 

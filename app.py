@@ -16,9 +16,11 @@ MASTER_API_KEY = os.environ.get("MASTER_API_KEY", "").strip()
 
 RESELLER_MAX_REQUESTS = int(os.environ.get("RESELLER_MAX_REQUESTS", "200"))
 
-# Нархи 200 лайк = 1.80 сомонӣ (яъне 0.90 сомонӣ барои ҳар 100 лайк / 1 дархости API)
-PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "1.80"))
+# Нархи 200 лайк = 2.00 сомонӣ (аз 10.00 с. пас аз хариди 200 лайк 8.00 с. мемонад)
+PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
 PRICE_PER_100_LIKES = PRICE_PER_200_LIKES / 2.0
+
+INITIAL_USER_BALANCE = float(os.environ.get("INITIAL_USER_BALANCE", "10.0"))
 
 LIKE_PACKAGES = [
     200,
@@ -63,7 +65,7 @@ DEFAULT_RULES_TEXT = (
     "📜 <b>Қоидаҳо ва шартҳои истифодаи {brand}:</b>\n\n"
     "1. <b>Маҳдудияти 24 соат:</b> Барои ҳар як ID-и Free Fire танҳо дар <b>24 соат як бор</b> лайк зада мешавад.\n"
     "2. <b>Санҷиши ID:</b> ID-и Free Fire-ро бодиққат ворид кунед; масъулияти хато бар дӯши корбар аст.\n"
-    "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (1.80 с.)</b> то <b>20000 лайк (180.00 с.)</b> пешниҳод мешаванд.\n"
+    "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (2.00 с.)</b> то <b>20000 лайк (200.00 с.)</b> пешниҳод мешаванд.\n"
     "4. <b>Пуркунии баланс:</b> Ҳадди ақал аз маблағи муқарраршуда оғоз шуда, пас аз пардохт чек ё тасдиқ фиристода мешавад.\n"
     "5. <b>Баргашти маблағ:</b> Маблағ барои фармоишҳои бомуваффақият иҷрошуда баргардонида намешавад.\n"
     "6. <b>Амният ва одоб:</b> Спам, дархостҳои пайдарпай ё кӯшиши сӯиистифода боиси баста шудани дастрасӣ мегардад."
@@ -72,9 +74,9 @@ RULES_TEXT = os.environ.get("RULES_TEXT", DEFAULT_RULES_TEXT).strip()
 
 UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
 UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
-REDIS_STATE_KEY = os.environ.get("REDIS_STATE_KEY", "ff_likes_shop_state").strip()
+REDIS_STATE_KEY = os.environ.get("REDIS_STATE_KEY", "ff_likes_shop_persistent_state").strip()
 
-STATE_FILE = os.environ.get("STATE_FILE", "/tmp/ff_likes_shop_state.json")
+STATE_FILE = os.environ.get("STATE_FILE", "/tmp/ff_likes_shop_persistent_state.json")
 
 REMOVE_KEYBOARD = {
     "remove_keyboard": True,
@@ -145,12 +147,37 @@ def _redis_set(key: str, value: str) -> None:
     resp.raise_for_status()
 
 
+def _normalize_user_record(rec: dict | None) -> dict:
+    if not isinstance(rec, dict):
+        rec = {}
+    has_initialized = bool(rec.get("initialized", False)) or ("balance" in rec)
+    raw_bal = rec.get("balance", INITIAL_USER_BALANCE if not has_initialized else 0.0)
+    try:
+        bal = round(float(raw_bal), 2)
+    except Exception:
+        bal = INITIAL_USER_BALANCE if not has_initialized else 0.0
+    return {
+        "initialized": True,
+        "balance": bal,
+        "orders_count": int(rec.get("orders_count", 0)),
+        "step": rec.get("step"),
+        "pending_likes": int(rec.get("pending_likes", 0)),
+        "pending_price": float(rec.get("pending_price", 0.0)),
+        "pending_reqs": int(rec.get("pending_reqs", 0)),
+        "pending_topup": float(rec.get("pending_topup", 0.0)),
+    }
+
+
 def _normalize_state(data: dict | None) -> dict:
     if not isinstance(data, dict):
         data = {}
+    raw_users = data.get("users", {}) if isinstance(data.get("users"), dict) else {}
+    norm_users = {}
+    for uid_key, u_val in raw_users.items():
+        norm_users[str(uid_key)] = _normalize_user_record(u_val)
     return {
         "reseller_used": int(data.get("reseller_used", 0)),
-        "users": data.get("users", {}) if isinstance(data.get("users"), dict) else {},
+        "users": norm_users,
         "api_clients": data.get("api_clients", {}) if isinstance(data.get("api_clients"), dict) else {},
     }
 
@@ -177,7 +204,8 @@ def load_state() -> dict:
             if raw:
                 data = json.loads(raw) if isinstance(raw, str) else raw
                 return _normalize_state(data)
-            return _normalize_state({})
+            # Агар дар калиди нав ҳанӯз чизе нест, аз файли муваққатӣ мехонем
+            return _load_file_state()
         except Exception:
             return _load_file_state()
     return _load_file_state()
@@ -197,15 +225,18 @@ def save_state(state: dict) -> None:
 def get_user(state: dict, tg_user_id: int) -> dict:
     uid_key = str(tg_user_id)
     if uid_key not in state["users"]:
-        state["users"][uid_key] = {
-            "balance": 10.0,
+        state["users"][uid_key] = _normalize_user_record({
+            "initialized": True,
+            "balance": INITIAL_USER_BALANCE,
             "orders_count": 0,
             "step": None,
             "pending_likes": 0,
             "pending_price": 0.0,
             "pending_reqs": 0,
             "pending_topup": 0.0,
-        }
+        })
+    else:
+        state["users"][uid_key] = _normalize_user_record(state["users"][uid_key])
     return state["users"][uid_key]
 
 
@@ -396,7 +427,7 @@ def execute_like_order(
             f"🆔 UID: <code>{ff_uid}</code>\n"
             f"❤️ Лайк: <b>{likes}</b> (воқеӣ аз API: <b>{total_likes_given}</b>)\n"
             f"💸 Сарф шуд: <b>{actual_price:.2f} с.</b>\n"
-            f"💳 Баланси нав: <b>{user['balance']:.2f} с.</b>\n"
+            f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
             f"📊 Лимити боқимонда: <b>{new_rem}</b> / {RESELLER_MAX_REQUESTS}",
             MAIN_INLINE_KEYBOARD,
         )
@@ -503,6 +534,7 @@ def webhook():
 
         state = load_state()
         user = get_user(state, tg_user_id)
+        save_state(state)
 
         if data == "back_main":
             user["step"] = None
@@ -678,6 +710,7 @@ def webhook():
 
     state = load_state()
     user = get_user(state, tg_user_id)
+    save_state(state)
 
     if text.startswith("/setlimit"):
         if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:

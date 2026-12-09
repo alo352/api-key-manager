@@ -14,8 +14,44 @@ BOT_BRAND = os.environ.get("BOT_BRAND", "FF LIKES SHOP").strip()
 MASTER_API_URL = os.environ.get("MASTER_API_URL", "https://api.freefirelike.com/like").strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", "").strip()
 
-RESELLER_MAX_REQUESTS = int(os.environ.get("RESELLER_MAX_REQUESTS", "1"))
-PRICE_PER_100_LIKES = float(os.environ.get("PRICE_PER_100_LIKES", "1.5"))
+RESELLER_MAX_REQUESTS = int(os.environ.get("RESELLER_MAX_REQUESTS", "200"))
+
+# Нархи 200 лайк = 1.80 сомонӣ (яъне 0.90 сомонӣ барои ҳар 100 лайк / 1 дархости API)
+PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "1.80"))
+PRICE_PER_100_LIKES = PRICE_PER_200_LIKES / 2.0
+
+LIKE_PACKAGES = [
+    200,
+    400,
+    600,
+    800,
+    1000,
+    1400,
+    2000,
+    3000,
+    5000,
+    10000,
+    20000,
+]
+
+
+def calc_package_price(likes: int) -> float:
+    return round((likes / 200.0) * PRICE_PER_200_LIKES, 2)
+
+
+def calc_package_reqs(likes: int) -> int:
+    return max(1, math.ceil(likes / 100.0))
+
+
+def build_like_menu_keyboard() -> dict:
+    rows = []
+    for likes in LIKE_PACKAGES:
+        price = calc_package_price(likes)
+        label = f"❤️ {likes} лайк — {price:.2f} с."
+        rows.append([{"text": label, "callback_data": f"pack_{likes}"}])
+    rows.append([{"text": "⬅️ Бозгашт", "callback_data": "back_main"}])
+    return {"inline_keyboard": rows}
+
 
 ADMIN_ID = os.environ.get("ADMIN_ID", "").strip()
 MIN_TOPUP_AMOUNT = float(os.environ.get("MIN_TOPUP_AMOUNT", "10"))
@@ -27,7 +63,7 @@ DEFAULT_RULES_TEXT = (
     "📜 <b>Қоидаҳо ва шартҳои истифодаи {brand}:</b>\n\n"
     "1. <b>Маҳдудияти 24 соат:</b> Барои ҳар як ID-и Free Fire танҳо дар <b>24 соат як бор</b> лайк зада мешавад.\n"
     "2. <b>Санҷиши ID:</b> ID-и Free Fire-ро бодиққат ворид кунед; масъулияти хато бар дӯши корбар аст.\n"
-    "3. <b>Бастаҳо ва лимит:</b> Ҳадди ақали фармоиш дар бастаҳои омода аз 200 лайк ва дар миқдори дилхоҳ аз 100 лайк аст.\n"
+    "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (1.80 с.)</b> то <b>20000 лайк (180.00 с.)</b> пешниҳод мешаванд.\n"
     "4. <b>Пуркунии баланс:</b> Ҳадди ақал аз маблағи муқарраршуда оғоз шуда, пас аз пардохт чек ё тасдиқ фиристода мешавад.\n"
     "5. <b>Баргашти маблағ:</b> Маблағ барои фармоишҳои бомуваффақият иҷрошуда баргардонида намешавад.\n"
     "6. <b>Амният ва одоб:</b> Спам, дархостҳои пайдарпай ё кӯшиши сӯиистифода боиси баста шудани дастрасӣ мегардад."
@@ -68,14 +104,7 @@ MAIN_INLINE_KEYBOARD = {
     ]
 }
 
-LIKE_MENU_INLINE_KEYBOARD = {
-    "inline_keyboard": [
-        [{"text": "❤️ 200 лайк — 3 с.", "callback_data": "pack_200"}],
-        [{"text": "📅 Ҳафтаина 1400 лайк — 23 с.", "callback_data": "pack_1400"}],
-        [{"text": "✍️ Миқдори дилхоҳ", "callback_data": "pack_custom"}],
-        [{"text": "⬅️ Бозгашт", "callback_data": "back_main"}],
-    ]
-}
+LIKE_MENU_INLINE_KEYBOARD = build_like_menu_keyboard()
 
 TOPUP_CONFIRM_INLINE_KEYBOARD = {
     "inline_keyboard": [
@@ -334,8 +363,8 @@ def execute_like_order(
         send_message(
             chat_id,
             f"❌ <b>Маблағ кофӣ нест</b>\n"
-            f"• Лозим: <b>{price:.1f} с.</b>\n"
-            f"• Баланси шумо: <b>{balance:.1f} с.</b>",
+            f"• Лозим: <b>{price:.2f} с.</b>\n"
+            f"• Баланси шумо: <b>{balance:.2f} с.</b>",
             MAIN_INLINE_KEYBOARD,
         )
         return
@@ -366,8 +395,8 @@ def execute_like_order(
             f"✅ <b>Фармоиш бомуваффақият иҷро шуд!</b>\n"
             f"🆔 UID: <code>{ff_uid}</code>\n"
             f"❤️ Лайк: <b>{likes}</b> (воқеӣ аз API: <b>{total_likes_given}</b>)\n"
-            f"💸 Сарф шуд: <b>{actual_price:.1f} с.</b>\n"
-            f"💳 Баланси нав: <b>{user['balance']:.1f} с.</b>\n"
+            f"💸 Сарф шуд: <b>{actual_price:.2f} с.</b>\n"
+            f"💳 Баланси нав: <b>{user['balance']:.2f} с.</b>\n"
             f"📊 Лимити боқимонда: <b>{new_rem}</b> / {RESELLER_MAX_REQUESTS}",
             MAIN_INLINE_KEYBOARD,
         )
@@ -520,7 +549,7 @@ def webhook():
                     int(ADMIN_ID),
                     f"📥 <b>Дархости пуркунии баланс (бе чек)</b>\n"
                     f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
-                    f"💰 Маблағ: <b>{amount:.1f} с.</b>\n"
+                    f"💰 Маблағ: <b>{amount:.2f} с.</b>\n"
                     f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
                     MAIN_INLINE_KEYBOARD,
                 )
@@ -551,47 +580,27 @@ def webhook():
             )
             return "ok", 200
 
-        if data == "pack_200":
-            user["step"] = "waiting_ff_uid"
-            user["pending_likes"] = 200
-            user["pending_price"] = 3.0
-            user["pending_reqs"] = 2
-            save_state(state)
-            edit_message(
-                chat_id,
-                cq_msg_id,
-                "📦 Баста: <b>200 лайк (3.0 с.)</b>\n"
-                "🆔 ID-и Free Fire-ро нависед:",
-                BACK_ONLY_INLINE_KEYBOARD,
-            )
-            return "ok", 200
+        if data.startswith("pack_"):
+            try:
+                selected_likes = int(data.split("_", 1)[1])
+            except ValueError:
+                return "ok", 200
 
-        if data == "pack_1400":
-            user["step"] = "waiting_ff_uid"
-            user["pending_likes"] = 1400
-            user["pending_price"] = 23.0
-            user["pending_reqs"] = 14
-            save_state(state)
-            edit_message(
-                chat_id,
-                cq_msg_id,
-                "📅 Баста: <b>Ҳафтаина 1400 лайк (23.0 с.)</b>\n"
-                "🆔 ID-и Free Fire-ро нависед:",
-                BACK_ONLY_INLINE_KEYBOARD,
-            )
-            return "ok", 200
-
-        if data == "pack_custom":
-            user["step"] = "waiting_custom_likes"
-            save_state(state)
-            edit_message(
-                chat_id,
-                cq_msg_id,
-                f"✍️ <b>Миқдори дилхоҳ</b>\n"
-                f"Миқдори лайкро нависед (масалан <code>200</code>, <code>300</code>, <code>500</code>):\n"
-                f"• Нарх: <b>{PRICE_PER_100_LIKES:.1f} с.</b> барои ҳар 100 лайк (1 лимит)",
-                BACK_ONLY_INLINE_KEYBOARD,
-            )
+            if selected_likes in LIKE_PACKAGES:
+                pkg_price = calc_package_price(selected_likes)
+                pkg_reqs = calc_package_reqs(selected_likes)
+                user["step"] = "waiting_ff_uid"
+                user["pending_likes"] = selected_likes
+                user["pending_price"] = pkg_price
+                user["pending_reqs"] = pkg_reqs
+                save_state(state)
+                edit_message(
+                    chat_id,
+                    cq_msg_id,
+                    f"📦 Баста: <b>{selected_likes} лайк ({pkg_price:.2f} с.)</b>\n"
+                    f"🆔 ID-и Free Fire-ро нависед:",
+                    BACK_ONLY_INLINE_KEYBOARD,
+                )
             return "ok", 200
 
         if data == "menu_balance":
@@ -600,7 +609,7 @@ def webhook():
                 chat_id,
                 cq_msg_id,
                 f"💳 <b>Баланси ман</b>\n"
-                f"💰 Баланси ҷорӣ: <b>{float(user.get('balance', 0.0)):.1f} с.</b>\n"
+                f"💰 Баланси ҷорӣ: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
                 f"📊 Лимити боқимонда: <b>{rem}</b> / {RESELLER_MAX_REQUESTS}",
                 MAIN_INLINE_KEYBOARD,
             )
@@ -614,7 +623,7 @@ def webhook():
                 f"👤 <b>Профили ман</b>\n"
                 f"• Ном: <b>{first_name}</b>\n"
                 f"• ID: <code>{tg_user_id}</code>\n"
-                f"• Баланс: <b>{float(user.get('balance', 0.0)):.1f} с.</b>\n"
+                f"• Баланс: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
                 f"• Фармоишҳои иҷрошуда: <b>{orders_cnt}</b>",
                 MAIN_INLINE_KEYBOARD,
             )
@@ -766,14 +775,14 @@ def webhook():
 
         send_message(
             chat_id,
-            f"✅ Баланси корбари <code>{target_uid}</code> <b>+{amount:.1f} с.</b> зиёд шуд.\n"
-            f"💳 Баланси нав: <b>{new_bal:.1f} с.</b>",
+            f"✅ Баланси корбари <code>{target_uid}</code> <b>+{amount:.2f} с.</b> зиёд шуд.\n"
+            f"💳 Баланси нав: <b>{new_bal:.2f} с.</b>",
             MAIN_INLINE_KEYBOARD,
         )
         send_message(
             int(target_uid),
-            f"💰 Баланси шумо <b>+{amount:.1f} с.</b> пур карда шуд!\n"
-            f"💳 Баланси кунунӣ: <b>{new_bal:.1f} с.</b>",
+            f"💰 Баланси шумо <b>+{amount:.2f} с.</b> пур карда шуд!\n"
+            f"💳 Баланси кунунӣ: <b>{new_bal:.2f} с.</b>",
             MAIN_INLINE_KEYBOARD,
         )
         return "ok", 200
@@ -876,7 +885,7 @@ def webhook():
 
         send_message(
             chat_id,
-            f"💰 Маблағ: <b>{amount:.1f} с.</b>\n"
+            f"💰 Маблағ: <b>{amount:.2f} с.</b>\n"
             f"🏦 {PAYMENT_BANK}\n"
             f"👤 Соҳиб: {PAYMENT_HOLDER}\n"
             f"💳 Корт (барои копия пахш кунед):\n"
@@ -894,7 +903,7 @@ def webhook():
                     int(ADMIN_ID),
                     f"📥 <b>Дархости пуркунии баланс</b>\n"
                     f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
-                    f"💰 Маблағ: <b>{amount:.1f} с.</b>\n"
+                    f"💰 Маблағ: <b>{amount:.2f} с.</b>\n"
                     f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
                     MAIN_INLINE_KEYBOARD,
                 )
@@ -904,7 +913,7 @@ def webhook():
             save_state(state)
             send_message(
                 chat_id,
-                f"✅ Чек қабул шуд! Дархости пуркунии <b>{amount:.1f} с.</b> ба админ фиристода шуд.\n"
+                f"✅ Чек қабул шуд! Дархости пуркунии <b>{amount:.2f} с.</b> ба админ фиристода шуд.\n"
                 f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
                 MAIN_INLINE_KEYBOARD,
             )
@@ -917,33 +926,6 @@ def webhook():
         )
         return "ok", 200
 
-    if user.get("step") == "waiting_custom_likes":
-        if not text.isdigit():
-            send_message(chat_id, "❌ Танҳо рақам ворид кунед (масалан <code>200</code>):", BACK_ONLY_INLINE_KEYBOARD)
-            return "ok", 200
-
-        likes = int(text)
-        if likes < 100:
-            send_message(chat_id, "❌ Ҳадди ақал <code>100</code> лайк ворид кунед:", BACK_ONLY_INLINE_KEYBOARD)
-            return "ok", 200
-
-        needed_reqs = math.ceil(likes / 100)
-        calc_price = round(needed_reqs * PRICE_PER_100_LIKES, 2)
-
-        user["step"] = "waiting_ff_uid"
-        user["pending_likes"] = likes
-        user["pending_price"] = calc_price
-        user["pending_reqs"] = needed_reqs
-        save_state(state)
-
-        send_message(
-            chat_id,
-            f"📦 <b>{likes}</b> лайк (<b>{needed_reqs}</b> лимит, нарх: <b>{calc_price:.1f} с.</b>)\n"
-            f"🆔 ID-и Free Fire-ро нависед:",
-            BACK_ONLY_INLINE_KEYBOARD,
-        )
-        return "ok", 200
-
     if user.get("step") == "waiting_ff_uid":
         if not text.isdigit():
             send_message(chat_id, "❌ ID-и Free Fire бояд фақат рақам бошад. Дубора нависед:", BACK_ONLY_INLINE_KEYBOARD)
@@ -951,8 +933,8 @@ def webhook():
 
         ff_uid = text
         likes = int(user.get("pending_likes", 200))
-        price = float(user.get("pending_price", 3.0))
-        needed_reqs = int(user.get("pending_reqs", 2))
+        price = float(user.get("pending_price", calc_package_price(200)))
+        needed_reqs = int(user.get("pending_reqs", calc_package_reqs(200)))
 
         execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs)
         return "ok", 200

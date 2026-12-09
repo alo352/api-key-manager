@@ -5,6 +5,7 @@ import requests
 from flask import Flask, jsonify, request
 
 app = Flask(__name__)
+application = app
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}" if BOT_TOKEN else ""
@@ -281,22 +282,13 @@ def call_master_api(ff_uid: str) -> dict:
 
 def main_menu_text(first_name: str, tg_user_id: int) -> str:
     return (
-        f"⚡ <b>{BOT_BRAND}</b>
-"
-        f"━━━━━━━━━━━━━━━━━━━━
-"
-        f"👋 Хуш омадед, <b>{first_name}</b>!
-"
-        f"🆔 ID: <code>{tg_user_id}</code>
-
-"
-        f"• ❤️ Лайки фаврии Free Fire
-"
-        f"• ⭐ Telegram Stars &amp; 💎 Premium
-"
-        f"• 💳 Пардохти қулай ва ҳисоби дақиқ
-
-"
+        f"⚡ <b>{BOT_BRAND}</b>\n"
+        f"━━━━━━━━━━━━━━━━━━━━\n"
+        f"👋 Хуш омадед, <b>{first_name}</b>!\n"
+        f"🆔 ID: <code>{tg_user_id}</code>\n\n"
+        f"• ❤️ Лайки фаврии Free Fire\n"
+        f"• ⭐ Telegram Stars &amp; 💎 Premium\n"
+        f"• 💳 Пардохти қулай ва ҳисоби дақиқ\n\n"
         f"Бахши дилхоҳро интихоб кунед:"
     )
 
@@ -318,8 +310,7 @@ def execute_like_order(
         save_state(state)
         send_message(
             chat_id,
-            "⛔ <b>Лимит ба охир расид</b>
-"
+            "⛔ <b>Лимит ба охир расид</b>\n"
             "Лимити умумии бастаи реселлер тамом шудааст. Лутфан ба админ муроҷиат кунед.",
             MAIN_INLINE_KEYBOARD,
         )
@@ -330,8 +321,7 @@ def execute_like_order(
         save_state(state)
         send_message(
             chat_id,
-            f"⚠️ <b>Лимит нокифоя аст</b>
-"
+            f"⚠️ <b>Лимит нокифоя аст</b>\n"
             f"Барои ин фармоиш <b>{needed_reqs}</b> лимит лозим аст, аммо <b>{reseller_remaining}</b> лимит боқӣ мондааст.",
             MAIN_INLINE_KEYBOARD,
         )
@@ -343,10 +333,8 @@ def execute_like_order(
         save_state(state)
         send_message(
             chat_id,
-            f"❌ <b>Маблағ кофӣ нест</b>
-"
-            f"• Лозим: <b>{price:.1f} с.</b>
-"
+            f"❌ <b>Маблағ кофӣ нест</b>\n"
+            f"• Лозим: <b>{price:.1f} с.</b>\n"
             f"• Баланси шумо: <b>{balance:.1f} с.</b>",
             MAIN_INLINE_KEYBOARD,
         )
@@ -375,18 +363,12 @@ def execute_like_order(
         new_rem = max(0, RESELLER_MAX_REQUESTS - int(state["reseller_used"]))
         send_message(
             chat_id,
-            f"✅ <b>Фармоиш бомуваффақият иҷро шуд!</b>
-"
-            f"━━━━━━━━━━━━━━━━━━━━
-"
-            f"🆔 UID: <code>{ff_uid}</code>
-"
-            f"❤️ Лайк: <b>{likes}</b> (воқеӣ аз API: <b>{total_likes_given}</b>)
-"
-            f"💸 Сарф шуд: <b>{actual_price:.1f} с.</b>
-"
-            f"💳 Баланси нав: <b>{user['balance']:.1f} с.</b>
-"
+            f"✅ <b>Фармоиш бомуваффақият иҷро шуд!</b>\n"
+            f"━━━━━━━━━━━━━━━━━━━━\n"
+            f"🆔 UID: <code>{ff_uid}</code>\n"
+            f"❤️ Лайк: <b>{likes}</b> (воқеӣ аз API: <b>{total_likes_given}</b>)\n"
+            f"💸 Сарф шуд: <b>{actual_price:.1f} с.</b>\n"
+            f"💳 Баланси нав: <b>{user['balance']:.1f} с.</b>\n"
             f"📊 Лимити боқимонда: <b>{new_rem}</b> / {RESELLER_MAX_REQUESTS}",
             MAIN_INLINE_KEYBOARD,
         )
@@ -395,8 +377,7 @@ def execute_like_order(
         save_state(state)
         send_message(
             chat_id,
-            "❌ <b>Хатогӣ ҳангоми иҷро</b>
-"
+            "❌ <b>Хатогӣ ҳангоми иҷро</b>\n"
             "Сервер ҷавоб надод. Баланс ва лимити шумо бетағйир монд.",
             MAIN_INLINE_KEYBOARD,
         )
@@ -513,10 +494,8 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                "🆘 <b>Маркази дастгирӣ (Админ)</b>
-"
-                "━━━━━━━━━━━━━━━━━━━━
-"
+                "🆘 <b>Маркази дастгирӣ (Админ)</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━\n"
                 "✍️ Савол ё муроҷиати худро дар ҳамин чат нависед (метавонед расм ё скриншот ҳам фиристед):",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -529,12 +508,9 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                f"💰 <b>Пуркунии баланс</b>
-"
-                f"━━━━━━━━━━━━━━━━━━━━
-"
-                f"Чанд сомонӣ пур мекунед?
-"
+                f"💰 <b>Пуркунии баланс</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━\n"
+                f"Чанд сомонӣ пур мекунед?\n"
                 f"• Ҳадди ақал: <b>{min_amt} с.</b>",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -545,12 +521,9 @@ def webhook():
             if ADMIN_ID and ADMIN_ID.isdigit():
                 send_message(
                     int(ADMIN_ID),
-                    f"📥 <b>Дархости пуркунии баланс (бе чек)</b>
-"
-                    f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)
-"
-                    f"💰 Маблағ: <b>{amount:.1f} с.</b>
-"
+                    f"📥 <b>Дархости пуркунии баланс (бе чек)</b>\n"
+                    f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
+                    f"💰 Маблағ: <b>{amount:.1f} с.</b>\n"
                     f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
                     MAIN_INLINE_KEYBOARD,
                 )
@@ -559,10 +532,8 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                f"✅ <b>Дархост сабт шуд!</b>
-"
-                f"Агар чек нафиристода бошед, скриншоти пардохтро ба ҳамин чат фиристед.
-"
+                f"✅ <b>Дархост сабт шуд!</b>\n"
+                f"Агар чек нафиристода бошед, скриншоти пардохтро ба ҳамин чат фиристед.\n"
                 f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
                 MAIN_INLINE_KEYBOARD,
             )
@@ -574,17 +545,11 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                "❤️ <b>Хизмати лайки Free Fire</b>
-"
-                "━━━━━━━━━━━━━━━━━━━━
-"
-                "• Дар 24 соат барои ҳар ID танҳо 1 бор зада мешавад
-"
-                "• UID-ро бодиққат ворид кунед
-"
-                "• Барои хатои UID масъулият ба дӯши корбар аст
-
-"
+                "❤️ <b>Хизмати лайки Free Fire</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━\n"
+                "• Дар 24 соат барои ҳар ID танҳо 1 бор зада мешавад\n"
+                "• UID-ро бодиққат ворид кунед\n"
+                "• Барои хатои UID масъулият ба дӯши корбар аст\n\n"
                 "Бастаи дилхоҳро интихоб кунед:",
                 LIKE_MENU_INLINE_KEYBOARD,
             )
@@ -599,8 +564,7 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                "📦 Баста: <b>200 лайк (3.0 с.)</b>
-"
+                "📦 Баста: <b>200 лайк (3.0 с.)</b>\n"
                 "🆔 ID-и Free Fire-ро нависед:",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -615,8 +579,7 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                "📅 Баста: <b>Ҳафтаина 1400 лайк (23.0 с.)</b>
-"
+                "📅 Баста: <b>Ҳафтаина 1400 лайк (23.0 с.)</b>\n"
                 "🆔 ID-и Free Fire-ро нависед:",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -628,10 +591,8 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                f"✍️ <b>Миқдори дилхоҳ</b>
-"
-                f"Миқдори лайкро нависед (масалан <code>200</code>, <code>300</code>, <code>500</code>):
-"
+                f"✍️ <b>Миқдори дилхоҳ</b>\n"
+                f"Миқдори лайкро нависед (масалан <code>200</code>, <code>300</code>, <code>500</code>):\n"
                 f"• Нарх: <b>{PRICE_PER_100_LIKES:.1f} с.</b> барои ҳар 100 лайк (1 лимит)",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -642,12 +603,9 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                f"💳 <b>Баланси ман</b>
-"
-                f"━━━━━━━━━━━━━━━━━━━━
-"
-                f"💰 Баланси ҷорӣ: <b>{float(user.get('balance', 0.0)):.1f} с.</b>
-"
+                f"💳 <b>Баланси ман</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━\n"
+                f"💰 Баланси ҷорӣ: <b>{float(user.get('balance', 0.0)):.1f} с.</b>\n"
                 f"📊 Лимити боқимонда: <b>{rem}</b> / {RESELLER_MAX_REQUESTS}",
                 MAIN_INLINE_KEYBOARD,
             )
@@ -658,16 +616,11 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                f"👤 <b>Профили ман</b>
-"
-                f"━━━━━━━━━━━━━━━━━━━━
-"
-                f"• Ном: <b>{first_name}</b>
-"
-                f"• ID: <code>{tg_user_id}</code>
-"
-                f"• Баланс: <b>{float(user.get('balance', 0.0)):.1f} с.</b>
-"
+                f"👤 <b>Профили ман</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━\n"
+                f"• Ном: <b>{first_name}</b>\n"
+                f"• ID: <code>{tg_user_id}</code>\n"
+                f"• Баланс: <b>{float(user.get('balance', 0.0)):.1f} с.</b>\n"
                 f"• Фармоишҳои иҷрошуда: <b>{orders_cnt}</b>",
                 MAIN_INLINE_KEYBOARD,
             )
@@ -677,12 +630,9 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                "⭐ <b>Telegram Stars</b>
-"
-                "━━━━━━━━━━━━━━━━━━━━
-"
-                "Бахши Telegram Stars дар <b>FF Like Shop TJ</b> омода аст.
-"
+                "⭐ <b>Telegram Stars</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━\n"
+                "Бахши Telegram Stars дар <b>FF Like Shop TJ</b> омода аст.\n"
                 "Барои харид ё дақиқ кардани нарх ба <b>🆘 Админ</b> муроҷиат кунед.",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -692,12 +642,9 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                "💎 <b>Telegram Premium</b>
-"
-                "━━━━━━━━━━━━━━━━━━━━
-"
-                "Бахши Telegram Premium дар <b>FF Like Shop TJ</b> омода аст.
-"
+                "💎 <b>Telegram Premium</b>\n"
+                "━━━━━━━━━━━━━━━━━━━━\n"
+                "Бахши Telegram Premium дар <b>FF Like Shop TJ</b> омода аст.\n"
                 "Барои фаъолсозӣ ё дақиқ кардани мӯҳлат ба <b>🆘 Админ</b> муроҷиат кунед.",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -707,12 +654,9 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                f"👥 <b>Барномаи рефералӣ</b>
-"
-                f"━━━━━━━━━━━━━━━━━━━━
-"
-                f"🆔 ID-и шумо: <code>{tg_user_id}</code>
-"
+                f"👥 <b>Барномаи рефералӣ</b>\n"
+                f"━━━━━━━━━━━━━━━━━━━━\n"
+                f"🆔 ID-и шумо: <code>{tg_user_id}</code>\n"
                 f"Бо дӯстон мубодила кунед ва аз хизматҳои <b>{BOT_BRAND}</b> истифода баред.",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -744,10 +688,8 @@ def webhook():
         if len(parts) != 3 or not parts[2].isdigit():
             send_message(
                 chat_id,
-                "⚠️ Истифодаи дуруст:
-"
-                "<code>/setlimit CLIENT_7942_FF 50</code>
-"
+                "⚠️ Истифодаи дуруст:\n"
+                "<code>/setlimit CLIENT_7942_FF 50</code>\n"
                 "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code>)",
                 MAIN_INLINE_KEYBOARD,
             )
@@ -767,15 +709,10 @@ def webhook():
         host_url = request.host_url.rstrip("/")
         send_message(
             chat_id,
-            f"✅ <b>Калиди API танзим шуд!</b>
-
-"
-            f"🔑 Калид: <code>{c_key}</code>
-"
-            f"📊 Лимити боқимонда: <b>{new_limit}</b> (истифодашуда: {used_so_far})
-"
-            f"🔗 Суроға барои боти ӯ:
-"
+            f"✅ <b>Калиди API танзим шуд!</b>\n\n"
+            f"🔑 Калид: <code>{c_key}</code>\n"
+            f"📊 Лимити боқимонда: <b>{new_limit}</b> (истифодашуда: {used_so_far})\n"
+            f"🔗 Суроға барои боти ӯ:\n"
             f"<code>{host_url}/reseller-api?key={c_key}&amp;uid=ID_БОЗӢ</code>",
             MAIN_INLINE_KEYBOARD,
         )
@@ -790,23 +727,20 @@ def webhook():
         if not api_clients:
             send_message(
                 chat_id,
-                "📭 Ҳоло ягон калиди API сохта нашудааст.
-"
+                "📭 Ҳоло ягон калиди API сохта нашудааст.\n"
                 "Барои сохтан: <code>/setlimit CLIENT_7942_FF 50</code>",
                 MAIN_INLINE_KEYBOARD,
             )
             return "ok", 200
 
-        lines = ["🔑 <b>Рӯйхати калидҳои API:</b>
-"]
+        lines = ["🔑 <b>Рӯйхати калидҳои API:</b>\n"]
         for k, info in api_clients.items():
             lim = int(info.get("limit", 0))
             usd = int(info.get("used", 0))
             rem = max(0, lim - usd)
             lines.append(f"• <code>{k}</code> — боқимонда: <b>{rem}</b> (истифода: {usd}/{lim})")
 
-        send_message(chat_id, "
-".join(lines), MAIN_INLINE_KEYBOARD)
+        send_message(chat_id, "\n".join(lines), MAIN_INLINE_KEYBOARD)
         return "ok", 200
 
     if text.startswith("/addbal"):
@@ -841,15 +775,13 @@ def webhook():
 
         send_message(
             chat_id,
-            f"✅ Баланси корбари <code>{target_uid}</code> <b>+{amount:.1f} с.</b> зиёд шуд.
-"
+            f"✅ Баланси корбари <code>{target_uid}</code> <b>+{amount:.1f} с.</b> зиёд шуд.\n"
             f"💳 Баланси нав: <b>{new_bal:.1f} с.</b>",
             MAIN_INLINE_KEYBOARD,
         )
         send_message(
             int(target_uid),
-            f"💰 Баланси шумо <b>+{amount:.1f} с.</b> пур карда шуд!
-"
+            f"💰 Баланси шумо <b>+{amount:.1f} с.</b> пур карда шуд!\n"
             f"💳 Баланси кунунӣ: <b>{new_bal:.1f} с.</b>",
             MAIN_INLINE_KEYBOARD,
         )
@@ -873,9 +805,7 @@ def webhook():
         reply_text = parts[2]
         send_message(
             target_uid,
-            f"📩 <b>Ҷавоб аз админ ({BOT_BRAND}):</b>
-
-{reply_text}",
+            f"📩 <b>Ҷавоб аз админ ({BOT_BRAND}):</b>\n\n{reply_text}",
             MAIN_INLINE_KEYBOARD,
         )
         send_message(
@@ -908,19 +838,13 @@ def webhook():
         if ADMIN_ID and ADMIN_ID.isdigit():
             user_tag = f" (@{username})" if username else ""
             header = (
-                f"🆘 <b>Муроҷиат ба {BOT_BRAND}</b>
-"
-                f"👤 Корбар: {first_name}{user_tag}
-"
-                f"🆔 ID: <code>{tg_user_id}</code>
-"
+                f"🆘 <b>Муроҷиат ба {BOT_BRAND}</b>\n"
+                f"👤 Корбар: {first_name}{user_tag}\n"
+                f"🆔 ID: <code>{tg_user_id}</code>\n"
                 f"Барои ҷавоб: <code>/reply {tg_user_id} Салом!</code>"
             )
             if text:
-                send_message(int(ADMIN_ID), f"{header}
-
-💬 <b>Паём:</b>
-{text}", MAIN_INLINE_KEYBOARD)
+                send_message(int(ADMIN_ID), f"{header}\n\n💬 <b>Паём:</b>\n{text}", MAIN_INLINE_KEYBOARD)
             else:
                 send_message(int(ADMIN_ID), header, MAIN_INLINE_KEYBOARD)
                 if message_id:
@@ -961,17 +885,11 @@ def webhook():
 
         send_message(
             chat_id,
-            f"💰 Маблағ: <b>{amount:.1f} с.</b>
-"
-            f"🏦 {PAYMENT_BANK}
-"
-            f"👤 Соҳиб: {PAYMENT_HOLDER}
-"
-            f"💳 Корт (барои копия пахш кунед):
-"
-            f"<code>{PAYMENT_CARD}</code>
-
-"
+            f"💰 Маблағ: <b>{amount:.1f} с.</b>\n"
+            f"🏦 {PAYMENT_BANK}\n"
+            f"👤 Соҳиб: {PAYMENT_HOLDER}\n"
+            f"💳 Корт (барои копия пахш кунед):\n"
+            f"<code>{PAYMENT_CARD}</code>\n\n"
             f"⚠️ Рақами корт-ро копия кунед, пардохтро анҷом диҳед ва чекро ба ҳамин чат фиристед 📸",
             TOPUP_CONFIRM_INLINE_KEYBOARD,
         )
@@ -983,12 +901,9 @@ def webhook():
             if ADMIN_ID and ADMIN_ID.isdigit():
                 send_message(
                     int(ADMIN_ID),
-                    f"📥 <b>Дархости пуркунии баланс</b>
-"
-                    f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)
-"
-                    f"💰 Маблағ: <b>{amount:.1f} с.</b>
-"
+                    f"📥 <b>Дархости пуркунии баланс</b>\n"
+                    f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
+                    f"💰 Маблағ: <b>{amount:.1f} с.</b>\n"
                     f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
                     MAIN_INLINE_KEYBOARD,
                 )
@@ -998,8 +913,7 @@ def webhook():
             save_state(state)
             send_message(
                 chat_id,
-                f"✅ Чек қабул шуд! Дархости пуркунии <b>{amount:.1f} с.</b> ба админ фиристода шуд.
-"
+                f"✅ Чек қабул шуд! Дархости пуркунии <b>{amount:.1f} с.</b> ба админ фиристода шуд.\n"
                 f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
                 MAIN_INLINE_KEYBOARD,
             )
@@ -1033,8 +947,7 @@ def webhook():
 
         send_message(
             chat_id,
-            f"📦 <b>{likes}</b> лайк (<b>{needed_reqs}</b> лимит, нарх: <b>{calc_price:.1f} с.</b>)
-"
+            f"📦 <b>{likes}</b> лайк (<b>{needed_reqs}</b> лимит, нарх: <b>{calc_price:.1f} с.</b>)\n"
             f"🆔 ID-и Free Fire-ро нависед:",
             BACK_ONLY_INLINE_KEYBOARD,
         )

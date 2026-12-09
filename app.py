@@ -9,7 +9,7 @@ application = app
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}" if BOT_TOKEN else ""
-BOT_BRAND = os.environ.get("BOT_BRAND", "FF Like Shop TJ").strip()
+BOT_BRAND = os.environ.get("BOT_BRAND", "FF LIKES SHOP").strip()
 
 MASTER_API_URL = os.environ.get("MASTER_API_URL", "https://api.freefirelike.com/like").strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", "").strip()
@@ -36,9 +36,9 @@ RULES_TEXT = os.environ.get("RULES_TEXT", DEFAULT_RULES_TEXT).strip()
 
 UPSTASH_REDIS_REST_URL = os.environ.get("UPSTASH_REDIS_REST_URL", "").strip().rstrip("/")
 UPSTASH_REDIS_REST_TOKEN = os.environ.get("UPSTASH_REDIS_REST_TOKEN", "").strip()
-REDIS_STATE_KEY = os.environ.get("REDIS_STATE_KEY", "ff_like_shop_tj_state").strip()
+REDIS_STATE_KEY = os.environ.get("REDIS_STATE_KEY", "ff_likes_shop_state").strip()
 
-STATE_FILE = os.environ.get("STATE_FILE", "/tmp/ff_like_shop_tj_state.json")
+STATE_FILE = os.environ.get("STATE_FILE", "/tmp/ff_likes_shop_state.json")
 
 REMOVE_KEYBOARD = {
     "remove_keyboard": True,
@@ -281,13 +281,13 @@ def call_master_api(ff_uid: str) -> dict:
 
 
 def main_menu_text(first_name: str, tg_user_id: int) -> str:
+    clean_name = (first_name or "корбар").strip()
     return (
-        f"⚡ <b>{BOT_BRAND}</b>\n"
-        f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"👋 Хуш омадед, <b>{first_name}</b>!\n"
+        f"✨ <b>{BOT_BRAND}</b> ✨\n"
+        f"Салом, <b>{clean_name}</b>! Хуш омадед.\n"
         f"🆔 ID: <code>{tg_user_id}</code>\n\n"
         f"• ❤️ Лайки фаврии Free Fire\n"
-        f"• ⭐ Telegram Stars &amp; 💎 Premium\n"
+        f"• ⭐ Telegram Stars ва 💎 Premium\n"
         f"• 💳 Пардохти қулай ва ҳисоби дақиқ\n\n"
         f"Бахши дилхоҳро интихоб кунед:"
     )
@@ -364,7 +364,6 @@ def execute_like_order(
         send_message(
             chat_id,
             f"✅ <b>Фармоиш бомуваффақият иҷро шуд!</b>\n"
-            f"━━━━━━━━━━━━━━━━━━━━\n"
             f"🆔 UID: <code>{ff_uid}</code>\n"
             f"❤️ Лайк: <b>{likes}</b> (воқеӣ аз API: <b>{total_likes_given}</b>)\n"
             f"💸 Сарф шуд: <b>{actual_price:.1f} с.</b>\n"
@@ -495,7 +494,6 @@ def webhook():
                 chat_id,
                 cq_msg_id,
                 "🆘 <b>Маркази дастгирӣ (Админ)</b>\n"
-                "━━━━━━━━━━━━━━━━━━━━\n"
                 "✍️ Савол ё муроҷиати худро дар ҳамин чат нависед (метавонед расм ё скриншот ҳам фиристед):",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -509,7 +507,6 @@ def webhook():
                 chat_id,
                 cq_msg_id,
                 f"💰 <b>Пуркунии баланс</b>\n"
-                f"━━━━━━━━━━━━━━━━━━━━\n"
                 f"Чанд сомонӣ пур мекунед?\n"
                 f"• Ҳадди ақал: <b>{min_amt} с.</b>",
                 BACK_ONLY_INLINE_KEYBOARD,
@@ -546,7 +543,6 @@ def webhook():
                 chat_id,
                 cq_msg_id,
                 "❤️ <b>Хизмати лайки Free Fire</b>\n"
-                "━━━━━━━━━━━━━━━━━━━━\n"
                 "• Дар 24 соат барои ҳар ID танҳо 1 бор зада мешавад\n"
                 "• UID-ро бодиққат ворид кунед\n"
                 "• Барои хатои UID масъулият ба дӯши корбар аст\n\n"
@@ -604,7 +600,6 @@ def webhook():
                 chat_id,
                 cq_msg_id,
                 f"💳 <b>Баланси ман</b>\n"
-                f"━━━━━━━━━━━━━━━━━━━━\n"
                 f"💰 Баланси ҷорӣ: <b>{float(user.get('balance', 0.0)):.1f} с.</b>\n"
                 f"📊 Лимити боқимонда: <b>{rem}</b> / {RESELLER_MAX_REQUESTS}",
                 MAIN_INLINE_KEYBOARD,
@@ -617,7 +612,6 @@ def webhook():
                 chat_id,
                 cq_msg_id,
                 f"👤 <b>Профили ман</b>\n"
-                f"━━━━━━━━━━━━━━━━━━━━\n"
                 f"• Ном: <b>{first_name}</b>\n"
                 f"• ID: <code>{tg_user_id}</code>\n"
                 f"• Баланс: <b>{float(user.get('balance', 0.0)):.1f} с.</b>\n"
@@ -630,10 +624,9 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                "⭐ <b>Telegram Stars</b>\n"
-                "━━━━━━━━━━━━━━━━━━━━\n"
-                "Бахши Telegram Stars дар <b>FF Like Shop TJ</b> омода аст.\n"
-                "Барои харид ё дақиқ кардани нарх ба <b>🆘 Админ</b> муроҷиат кунед.",
+                f"⭐ <b>Telegram Stars</b>\n"
+                f"Бахши Telegram Stars дар <b>{BOT_BRAND}</b> омода аст.\n"
+                f"Барои харид ё дақиқ кардани нарх ба <b>🆘 Админ</b> муроҷиат кунед.",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
             return "ok", 200
@@ -642,10 +635,9 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                "💎 <b>Telegram Premium</b>\n"
-                "━━━━━━━━━━━━━━━━━━━━\n"
-                "Бахши Telegram Premium дар <b>FF Like Shop TJ</b> омода аст.\n"
-                "Барои фаъолсозӣ ё дақиқ кардани мӯҳлат ба <b>🆘 Админ</b> муроҷиат кунед.",
+                f"💎 <b>Telegram Premium</b>\n"
+                f"Бахши Telegram Premium дар <b>{BOT_BRAND}</b> омода аст.\n"
+                f"Барои фаъолсозӣ ё дақиқ кардани мӯҳлат ба <b>🆘 Админ</b> муроҷиат кунед.",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
             return "ok", 200
@@ -655,7 +647,6 @@ def webhook():
                 chat_id,
                 cq_msg_id,
                 f"👥 <b>Барномаи рефералӣ</b>\n"
-                f"━━━━━━━━━━━━━━━━━━━━\n"
                 f"🆔 ID-и шумо: <code>{tg_user_id}</code>\n"
                 f"Бо дӯстон мубодила кунед ва аз хизматҳои <b>{BOT_BRAND}</b> истифода баред.",
                 BACK_ONLY_INLINE_KEYBOARD,

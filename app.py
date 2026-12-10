@@ -11,8 +11,11 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}" if BOT_TOKEN else ""
 BOT_BRAND = os.environ.get("BOT_BRAND", "FF LIKES SHOP").strip()
 
-MASTER_API_URL = os.environ.get("MASTER_API_URL", "https://api.freefirelike.com/like").strip()
-MASTER_API_KEY = os.environ.get("MASTER_API_KEY", "").strip()
+# Сервер ва ключи лайк танҳо тавассути Environment Variables гузошта мешаванд
+LIKE_SERVER_URL = os.environ.get("LIKE_SERVER_URL", "").strip()
+LIKE_API_KEY = os.environ.get("LIKE_API_KEY", "").strip()
+MASTER_API_URL = os.environ.get("MASTER_API_URL", LIKE_SERVER_URL).strip()
+MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 
 # Чанд лимит барои ҳар 1 сомонии пуршуда (10 с. -> 10 лимит, 50 с. -> 50 лимит)
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
@@ -395,16 +398,71 @@ def forward_message(to_chat_id: int, from_chat_id: int, message_id: int) -> None
         pass
 
 
+def get_like_api_config() -> tuple[str, str]:
+    srv = (os.environ.get("LIKE_SERVER_URL") or os.environ.get("MASTER_API_URL") or "").strip()
+    key = (os.environ.get("LIKE_API_KEY") or os.environ.get("MASTER_API_KEY") or "").strip()
+    return srv, key
+
+
+def _extract_likes_before(data: dict) -> int | None:
+    for k in ("LikesbeforeCommand", "likes_before", "before", "BeforeLikes", "likesBefore"):
+        if k in data and data[k] is not None:
+            try:
+                return int(data[k])
+            except Exception:
+                pass
+    return None
+
+
+def _extract_likes_after(data: dict) -> int | None:
+    for k in ("LikesafterCommand", "likes_after", "after", "AfterLikes", "likesAfter"):
+        if k in data and data[k] is not None:
+            try:
+                return int(data[k])
+            except Exception:
+                pass
+    return None
+
+
+def _extract_likes_sent(data: dict, before_val: int | None, after_val: int | None) -> int:
+    for k in ("LikesGivenByAPI", "likes_sent", "likes_given", "sent", "LikesAdded", "likesAdded"):
+        if k in data and data[k] is not None:
+            try:
+                return max(0, int(data[k]))
+            except Exception:
+                pass
+    if before_val is not None and after_val is not None:
+        return max(0, after_val - before_val)
+    return 0
+
+
 def call_master_api(ff_uid: str) -> dict:
-    if not MASTER_API_URL or not MASTER_API_KEY:
-        return {"error": "Missing API configuration"}
+    srv, key = get_like_api_config()
+    if not srv or not key:
+        return {"error": "LIKE_SERVER_URL ё LIKE_API_KEY дар Environment Variables гузошта нашудааст"}
     try:
         resp = requests.get(
-            MASTER_API_URL,
-            params={"key": MASTER_API_KEY, "uid": ff_uid},
+            srv,
+            params={"key": key, "uid": ff_uid},
             timeout=25,
         )
-        return resp.json()
+        try:
+            payload = resp.json()
+        except Exception:
+            return {"error": f"Ҷавоби нодурусти сервер (HTTP {resp.status_code})"}
+
+        if not isinstance(payload, dict):
+            return {"error": "Ҷавоби нодурусти сервер"}
+
+        # Агар сервер статус ё паёми хато баргардонад
+        status_str = str(payload.get("status", "")).strip().lower()
+        if status_str in ("error", "fail", "failed"):
+            return {"error": str(payload.get("error") or payload.get("message") or "Хатогӣ аз сервери лайк")}
+
+        if resp.status_code >= 400 and "LikesGivenByAPI" not in payload and "likes_sent" not in payload:
+            return {"error": str(payload.get("error") or payload.get("message") or f"HTTP {resp.status_code}")}
+
+        return payload
     except Exception as e:
         return {"error": str(e)}
 
@@ -471,15 +529,30 @@ def execute_like_order(
 
     success_reqs = 0
     total_likes_given = 0
+    first_before: int | None = None
+    last_after: int | None = None
+    last_error = ""
 
     for _ in range(needed_reqs):
         api_res = call_master_api(ff_uid)
         if isinstance(api_res, dict) and "error" not in api_res:
-            success_reqs += 1
-            try:
-                total_likes_given += int(api_res.get("LikesGivenByAPI", 0))
-            except Exception:
-                pass
+            b_val = _extract_likes_before(api_res)
+            a_val = _extract_likes_after(api_res)
+            s_val = _extract_likes_sent(api_res, b_val, a_val)
+
+            if first_before is None and b_val is not None:
+                first_before = b_val
+            if a_val is not None:
+                last_after = a_val
+
+            # Агар сервер паёми муваффақ дошта бошад, ҳатто агар likes_sent 0 бошад, дархост иҷро шудааст
+            if s_val > 0 or b_val is not None or a_val is not None or str(api_res.get("status", "")).lower() in ("success", "ok"):
+                success_reqs += 1
+                total_likes_given += s_val
+            else:
+                last_error = str(api_res.get("message") or "Лайк зада нашуд (эҳтимол лимити 24 соатаи ID пур аст)")
+        else:
+            last_error = str(api_res.get("error") if isinstance(api_res, dict) else "Сервер ҷавоб надод")
 
     if success_reqs > 0:
         user["limit_used"] = int(user.get("limit_used", 0)) + success_reqs
@@ -492,23 +565,30 @@ def execute_like_order(
 
         new_rem = get_user_remaining_limit(user)
         new_tot = int(user.get("limit_total", 0))
+
+        before_line = f"📉 Пеш аз лайк буд: <b>{first_before}</b>\n" if first_before is not None else ""
+        after_line = f"📈 Баъд аз лайк шуд: <b>{last_after}</b>\n" if last_after is not None else ""
+
         send_message(
             chat_id,
-            f"✅ <b>Фармоиш бомуваффақият иҷро шуд!</b>\n"
+            f"✅ <b>Натиҷаи ирсоли лайк!</b>\n"
             f"🆔 UID: <code>{ff_uid}</code>\n"
-            f"❤️ Лайк: <b>{likes}</b> (воқеӣ аз API: <b>{total_likes_given}</b>)\n"
+            f"{before_line}"
+            f"{after_line}"
+            f"❤️ Аз бот рафт: <b>+{total_likes_given}</b> лайк\n"
             f"💸 Сарф шуд: <b>{actual_price:.2f} с.</b>\n"
             f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
-            f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_tot}",
+            f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}",
             MAIN_INLINE_KEYBOARD,
         )
     else:
         user["step"] = None
         save_state(state)
+        err_detail = f"\nСабаб: <code>{last_error}</code>" if last_error else ""
         send_message(
             chat_id,
-            "❌ <b>Хатогӣ ҳангоми иҷро</b>\n"
-            "Сервер ҷавоб надод. Баланс ва лимити шумо бетағйир монд.",
+            f"❌ <b>Хатогӣ ҳангоми иҷро</b>{err_detail}\n"
+            "Баланс ва лимити шумо бетағйир монд.",
             MAIN_INLINE_KEYBOARD,
         )
 

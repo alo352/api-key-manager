@@ -62,6 +62,7 @@ def build_like_menu_keyboard() -> dict:
 
 
 ADMIN_ID = os.environ.get("ADMIN_ID", "").strip()
+ADMIN_CHAT_URL = os.environ.get("ADMIN_CHAT_URL", "https://t.me/parnetka").strip()
 MIN_TOPUP_AMOUNT = float(os.environ.get("MIN_TOPUP_AMOUNT", "10"))
 PAYMENT_BANK = os.environ.get("PAYMENT_BANK", "Душанбе Сити").strip()
 PAYMENT_HOLDER = os.environ.get("PAYMENT_HOLDER", "@parnetka").strip()
@@ -91,29 +92,37 @@ REMOVE_KEYBOARD = {
     "remove_keyboard": True,
 }
 
-MAIN_INLINE_KEYBOARD = {
-    "inline_keyboard": [
-        [
-            {"text": "❤️ Лайки FF", "callback_data": "menu_ff_likes"},
-            {"text": "⭐ Stars", "callback_data": "menu_stars"},
-        ],
-        [
-            {"text": "💎 Premium", "callback_data": "menu_premium"},
-            {"text": "💰 Пур кардан", "callback_data": "menu_topup"},
-        ],
-        [
-            {"text": "💳 Баланси ман", "callback_data": "menu_balance"},
-            {"text": "👤 Профили ман", "callback_data": "menu_profile"},
-        ],
-        [
-            {"text": "👥 Реферал", "callback_data": "menu_referral"},
-            {"text": "📜 Қонунҳо", "callback_data": "menu_rules"},
-        ],
-        [
-            {"text": "🆘 Админ", "callback_data": "menu_admin"},
-        ],
-    ]
-}
+def build_main_keyboard() -> dict:
+    clean_url = ADMIN_CHAT_URL.lstrip("@")
+    if clean_url and not clean_url.startswith(("http://", "https://")):
+        clean_url = f"https://t.me/{clean_url}"
+    admin_btn = {"text": "🆘 Админ", "url": clean_url} if clean_url else {"text": "🆘 Админ", "callback_data": "menu_admin"}
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "❤️ Лайки FF", "callback_data": "menu_ff_likes"},
+                {"text": "⭐ Stars", "callback_data": "menu_stars"},
+            ],
+            [
+                {"text": "💎 Premium", "callback_data": "menu_premium"},
+                {"text": "💰 Пур кардан", "callback_data": "menu_topup"},
+            ],
+            [
+                {"text": "💳 Баланси ман", "callback_data": "menu_balance"},
+                {"text": "👤 Профили ман", "callback_data": "menu_profile"},
+            ],
+            [
+                {"text": "👥 Реферал", "callback_data": "menu_referral"},
+                {"text": "📜 Қонунҳо", "callback_data": "menu_rules"},
+            ],
+            [
+                admin_btn,
+            ],
+        ]
+    }
+
+
+MAIN_INLINE_KEYBOARD = build_main_keyboard()
 
 LIKE_MENU_INLINE_KEYBOARD = build_like_menu_keyboard()
 

@@ -2,6 +2,7 @@ import json
 import math
 import os
 import requests
+import datetime
 import time
 from flask import Flask, jsonify, request
 
@@ -48,18 +49,32 @@ def calc_package_price(likes: int) -> float:
 
 
 def calc_package_reqs(likes: int) -> int:
-    return max(1, math.ceil(likes / 100.0))
+    # Ҳар 200 лайк = 1 дархост/лимит (масалан, 400 лайк = 2 лимит, 20000 лайк = 100 лимит)
+    return max(1, int(math.ceil(int(likes) / 200.0)))
 
 
 def calc_limit_from_amount(amount: float) -> int:
     return max(0, int(math.floor(amount * LIMIT_PER_SOMONI)))
 
 
+def is_autolike_package(likes: int) -> bool:
+    return int(likes) >= 400
+
+
+def calc_autolike_days(likes: int) -> int:
+    # Ҳар рӯз тақрибан 200 лайк (1 дархост/рӯз), масалан 400 лайк = 2 рӯз
+    return max(1, int(math.ceil(int(likes) / 200.0)))
+
+
 def build_like_menu_keyboard() -> dict:
     rows = []
     for likes in LIKE_PACKAGES:
         price = calc_package_price(likes)
-        label = f"❤️ {likes} лайк — {price:.2f} с."
+        if is_autolike_package(likes):
+            days = calc_autolike_days(likes)
+            label = f"🔄 {likes} лайк (Авто {days}р.) — {price:.2f} с."
+        else:
+            label = f"⚡ {likes} лайк (Якбора) — {price:.2f} с."
         rows.append([{"text": label, "callback_data": f"pack_{likes}"}])
     rows.append([{"text": "⬅️ Бозгашт", "callback_data": "back_main"}])
     return {"inline_keyboard": rows}
@@ -227,12 +242,16 @@ def _normalize_state(data: dict | None) -> dict:
         except Exception:
             pass
 
+    raw_jobs = data.get("auto_like_jobs", [])
+    norm_jobs = raw_jobs if isinstance(raw_jobs, list) else []
+
     return {
         "reseller_used": int(data.get("reseller_used", 0)),
         "order_counter": int(data.get("order_counter", 1000)),
         "users": norm_users,
         "api_clients": data.get("api_clients", {}) if isinstance(data.get("api_clients"), dict) else {},
         "uid_like_cooldowns": norm_cd,
+        "auto_like_jobs": norm_jobs,
     }
 
 
@@ -611,36 +630,91 @@ def execute_like_order(
 
     if success_reqs > 0 and total_likes_given > 0:
         uid_cds[str(ff_uid)] = now_ts
-        user["limit_used"] = int(user.get("limit_used", 0)) + success_reqs
-        state["reseller_used"] = int(state.get("reseller_used", 0)) + success_reqs
-        actual_price = round((price / needed_reqs) * success_reqs, 2)
-        user["balance"] = round(max(0.0, balance - actual_price), 2)
         user["orders_count"] = int(user.get("orders_count", 0)) + 1
         user["step"] = None
-        save_state(state)
 
-        new_rem = get_user_remaining_limit(user)
-        new_tot = int(user.get("limit_total", 0))
+        time_str = datetime.datetime.fromtimestamp(now_ts).strftime("%H:%M")
 
-        name_line = f"👤 Ном: <b>{player_nickname}</b>\n" if player_nickname else ""
-        region_line = f"🌍 Регион: <b>{player_region}</b>\n"
-        before_line = f"📉 Пеш аз лайк буд: <b>{first_before}</b>\n" if first_before is not None else ""
-        after_line = f"📈 Баъд аз лайк шуд: <b>{last_after}</b>\n" if last_after is not None else ""
+        if is_autolike_package(likes):
+            # Барои бастаҳои >= 400 то 20000: тамоми лимит ва маблағи баста ҳамон лаҳза гирифта мешавад
+            # ва рӯзи аввал 1 дархост/лимит истифода мешавад; боқимонда дар давоми рӯзҳои баста ҳар рӯз дар ҳамин вақт иҷро мешавад
+            total_days = calc_autolike_days(likes)
+            rem_days = max(0, total_days - 1)
+            user["limit_used"] = int(user.get("limit_used", 0)) + needed_reqs
+            state["reseller_used"] = int(state.get("reseller_used", 0)) + 1
+            user["balance"] = round(max(0.0, balance - price), 2)
 
-        send_message(
-            chat_id,
-            f"✅ <b>Натиҷаи ирсоли лайк!</b>\n"
-            f"🆔 UID: <code>{ff_uid}</code>\n"
-            f"{name_line}"
-            f"{region_line}"
-            f"{before_line}"
-            f"{after_line}"
-            f"❤️ Аз бот рафт: <b>+{total_likes_given}</b> лайк\n"
-            f"💸 Сарф шуд: <b>{actual_price:.2f} с.</b>\n"
-            f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
-            f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}",
-            MAIN_INLINE_KEYBOARD,
-        )
+            if rem_days > 0:
+                jobs = state.setdefault("auto_like_jobs", [])
+                jobs.append({
+                    "chat_id": chat_id,
+                    "tg_user_id": tg_user_id,
+                    "ff_uid": str(ff_uid),
+                    "package_likes": int(likes),
+                    "total_days": total_days,
+                    "remaining_days": rem_days,
+                    "daily_likes": 200,
+                    "schedule_time": time_str,
+                    "next_run_ts": now_ts + 24 * 3600,
+                    "nickname": player_nickname,
+                    "region": player_region,
+                })
+
+            save_state(state)
+
+            new_rem = get_user_remaining_limit(user)
+            new_tot = int(user.get("limit_total", 0))
+
+            name_line = f"👤 Ном: <b>{player_nickname}</b>\n" if player_nickname else ""
+            region_line = f"🌍 Регион: <b>{player_region}</b>\n"
+            before_line = f"📉 Пеш аз лайк буд: <b>{first_before}</b>\n" if first_before is not None else ""
+            after_line = f"📈 Баъд аз лайк шуд: <b>{last_after}</b>\n" if last_after is not None else ""
+
+            send_message(
+                chat_id,
+                f"✅ <b>Авто-лайк фаъол шуд!</b>\n"
+                f"🆔 UID: <code>{ff_uid}</code>\n"
+                f"{name_line}"
+                f"{region_line}"
+                f"{before_line}"
+                f"{after_line}"
+                f"❤️ Имрӯз рафт: <b>+{total_likes_given}</b> лайк (ҳамагӣ баста: <b>{likes}</b> лайк)\n"
+                f"🔄 Ин ID ҳар рӯз соати <b>{time_str}</b> худкор <b>200 лайк</b> мегирад (дар давоми <b>{total_days}</b> рӯз то тамом шудани <b>{likes}</b> лайк).\n"
+                f"⏳ Рӯзҳои боқимондаи авто-лайк: <b>{rem_days}</b> рӯз\n"
+                f"💸 Сарф шуд: <b>{price:.2f} с.</b> (лимити гирифташуда: <b>{needed_reqs}</b>)\n"
+                f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
+                f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}",
+                MAIN_INLINE_KEYBOARD,
+            )
+        else:
+            user["limit_used"] = int(user.get("limit_used", 0)) + success_reqs
+            state["reseller_used"] = int(state.get("reseller_used", 0)) + success_reqs
+            actual_price = round((price / needed_reqs) * success_reqs, 2)
+            user["balance"] = round(max(0.0, balance - actual_price), 2)
+            save_state(state)
+
+            new_rem = get_user_remaining_limit(user)
+            new_tot = int(user.get("limit_total", 0))
+
+            name_line = f"👤 Ном: <b>{player_nickname}</b>\n" if player_nickname else ""
+            region_line = f"🌍 Регион: <b>{player_region}</b>\n"
+            before_line = f"📉 Пеш аз лайк буд: <b>{first_before}</b>\n" if first_before is not None else ""
+            after_line = f"📈 Баъд аз лайк шуд: <b>{last_after}</b>\n" if last_after is not None else ""
+
+            send_message(
+                chat_id,
+                f"✅ <b>Натиҷаи ирсоли лайк!</b>\n"
+                f"🆔 UID: <code>{ff_uid}</code>\n"
+                f"{name_line}"
+                f"{region_line}"
+                f"{before_line}"
+                f"{after_line}"
+                f"❤️ Аз бот рафт: <b>+{total_likes_given}</b> лайк\n"
+                f"💸 Сарф шуд: <b>{actual_price:.2f} с.</b>\n"
+                f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
+                f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}",
+                MAIN_INLINE_KEYBOARD,
+            )
     else:
         user["step"] = None
         save_state(state)
@@ -717,6 +791,97 @@ def reseller_api():
         "client_used": int(client_info["used"]),
         "client_remaining": new_client_remaining,
     }), 200
+
+
+@app.route("/cron/autolike", methods=["GET", "POST"])
+def cron_autolike():
+    cron_secret = os.environ.get("CRON_SECRET", "").strip()
+    if cron_secret:
+        auth_header = (request.headers.get("Authorization") or "").strip()
+        q_secret = (request.args.get("secret") or "").strip()
+        if auth_header != f"Bearer {cron_secret}" and q_secret != cron_secret:
+            return jsonify({"status": "error", "error": "Unauthorized"}), 401
+
+    state = load_state()
+    jobs = state.get("auto_like_jobs", [])
+    if not isinstance(jobs, list) or not jobs:
+        return jsonify({"status": "ok", "processed": 0, "remaining_jobs": 0}), 200
+
+    now_ts = time.time()
+    processed = 0
+    kept_jobs = []
+    uid_cds = state.setdefault("uid_like_cooldowns", {})
+
+    for job in jobs:
+        if not isinstance(job, dict):
+            continue
+        rem_days = int(job.get("remaining_days", 0))
+        next_ts = float(job.get("next_run_ts", 0.0))
+        if rem_days <= 0:
+            continue
+        if now_ts < next_ts:
+            kept_jobs.append(job)
+            continue
+
+        ff_uid = str(job.get("ff_uid", "")).strip()
+        uid_int = int(job.get("tg_user_id", 0))
+        c_id = int(job.get("chat_id", uid_int))
+        pkg_likes = int(job.get("package_likes", 0))
+        sched_time = str(job.get("schedule_time") or datetime.datetime.fromtimestamp(now_ts).strftime("%H:%M"))
+
+        u_rec = get_user(state, uid_int)
+
+        api_res = call_master_api(ff_uid)
+        if isinstance(api_res, dict) and "error" not in api_res:
+            b_val = _extract_likes_before(api_res)
+            a_val = _extract_likes_after(api_res)
+            s_val = _extract_likes_sent(api_res, b_val, a_val)
+            nick_val = _extract_player_nickname(api_res) or str(job.get("nickname", ""))
+            reg_val = _extract_player_region(api_res)
+
+            if s_val > 0:
+                uid_cds[ff_uid] = now_ts
+                state["reseller_used"] = int(state.get("reseller_used", 0)) + 1
+                rem_days -= 1
+                processed += 1
+
+                name_line = f"👤 Ном: <b>{nick_val}</b>\n" if nick_val else ""
+                before_line = f"📉 Пеш аз лайк буд: <b>{b_val}</b>\n" if b_val is not None else ""
+                after_line = f"📈 Баъд аз лайк шуд: <b>{a_val}</b>\n" if a_val is not None else ""
+
+                if rem_days > 0:
+                    status_line = f"🔄 Ин ID ҳар рӯз соати <b>{sched_time}</b> худкор <b>200 лайк</b> мегирад (боқӣ монд: <b>{rem_days}</b> рӯз).\n"
+                else:
+                    status_line = f"🏁 <b>Бастаи {pkg_likes} лайки авто-лайк ба пуррагӣ тамом шуд!</b>\n"
+
+                send_message(
+                    c_id,
+                    f"🔄 <b>Авто-лайки ҳаррӯза иҷро шуд!</b>\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
+                    f"{name_line}"
+                    f"🌍 Регион: <b>{reg_val}</b>\n"
+                    f"{before_line}"
+                    f"{after_line}"
+                    f"❤️ Аз бот рафт: <b>+{s_val}</b> лайк\n"
+                    f"{status_line}",
+                    MAIN_INLINE_KEYBOARD,
+                )
+
+                if rem_days > 0:
+                    job["remaining_days"] = rem_days
+                    job["next_run_ts"] = now_ts + 24 * 3600
+                    job["nickname"] = nick_val
+                    kept_jobs.append(job)
+            else:
+                job["next_run_ts"] = now_ts + 24 * 3600
+                kept_jobs.append(job)
+        else:
+            job["next_run_ts"] = now_ts + 2 * 3600
+            kept_jobs.append(job)
+
+    state["auto_like_jobs"] = kept_jobs
+    save_state(state)
+    return jsonify({"status": "ok", "processed": processed, "remaining_jobs": len(kept_jobs)}), 200
 
 
 @app.route("/webhook", methods=["POST"])
@@ -851,6 +1016,29 @@ def webhook():
             orders_cnt = int(user.get("orders_count", 0))
             rem = get_user_remaining_limit(user)
             tot = int(user.get("limit_total", 0))
+            all_jobs = state.get("auto_like_jobs", []) if isinstance(state.get("auto_like_jobs"), list) else []
+            user_jobs = [
+                j for j in all_jobs
+                if isinstance(j, dict)
+                and int(j.get("tg_user_id", 0)) == int(tg_user_id)
+                and int(j.get("remaining_days", 0)) > 0
+            ]
+            if user_jobs:
+                auto_lines = ["\n🔄 <b>Авто-лайкҳои фаъол:</b>"]
+                for j in user_jobs:
+                    j_uid = str(j.get("ff_uid", ""))
+                    j_rem = int(j.get("remaining_days", 0))
+                    j_pkg = int(j.get("package_likes", 0))
+                    j_time = str(j.get("schedule_time") or "—")
+                    j_nick = str(j.get("nickname") or "")
+                    nick_part = f" ({j_nick})" if j_nick else ""
+                    auto_lines.append(
+                        f"• UID <code>{j_uid}</code>{nick_part} — бастаи <b>{j_pkg}</b>, соати <b>{j_time}</b>, монд: <b>{j_rem}</b> рӯз"
+                    )
+                auto_section = "\n".join(auto_lines)
+            else:
+                auto_section = "\n🔄 Авто-лайкҳои фаъол: <b>нест</b>"
+
             edit_message(
                 chat_id,
                 cq_msg_id,
@@ -859,7 +1047,8 @@ def webhook():
                 f"• ID: <code>{tg_user_id}</code>\n"
                 f"• Баланс: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
                 f"• Лимит: <b>{rem}</b> / {tot}\n"
-                f"• Фармоишҳои иҷрошуда: <b>{orders_cnt}</b>",
+                f"• Фармоишҳои иҷрошуда: <b>{orders_cnt}</b>"
+                f"{auto_section}",
                 MAIN_INLINE_KEYBOARD,
             )
             return "ok", 200

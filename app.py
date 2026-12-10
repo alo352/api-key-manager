@@ -21,8 +21,8 @@ LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
 PRICE_PER_100_LIKES = PRICE_PER_200_LIKES / 2.0
 
-INITIAL_USER_BALANCE = float(os.environ.get("INITIAL_USER_BALANCE", "10.0"))
-INITIAL_USER_LIMIT = int(os.environ.get("INITIAL_USER_LIMIT", str(math.floor(INITIAL_USER_BALANCE * LIMIT_PER_SOMONI))))
+INITIAL_USER_BALANCE = float(os.environ.get("INITIAL_USER_BALANCE", "0.0"))
+INITIAL_USER_LIMIT = int(os.environ.get("INITIAL_USER_LIMIT", "0"))
 
 LIKE_PACKAGES = [
     200,

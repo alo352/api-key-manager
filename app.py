@@ -70,10 +70,6 @@ PAYMENT_CARD = os.environ.get("PAYMENT_CARD", "9762000208700509").strip()
 # Линки сурати роҳнамои DC бо ишораҳо (дар Vercel -> PAYMENT_GUIDE_PHOTO_URL гузоред)
 PAYMENT_GUIDE_PHOTO_URL = os.environ.get("PAYMENT_GUIDE_PHOTO_URL", "").strip()
 
-# Формати пардохти ExpressPay / Душанбе Сити
-EXPRESSPAY_BASE_URL = os.environ.get("EXPRESSPAY_BASE_URL", "http://pay.expresspay.tj/").strip()
-EXPRESSPAY_SERVICE_CODE = os.environ.get("EXPRESSPAY_SERVICE_CODE", "133").strip()
-
 DEFAULT_RULES_TEXT = (
     "📜 <b>Қоидаҳо ва шартҳои истифодаи {brand}:</b>\n\n"
     "1. <b>Маҳдудияти 24 соат:</b> Барои ҳар як ID-и Free Fire танҳо дар <b>24 соат як бор</b> лайк зада мешавад.\n"
@@ -128,22 +124,9 @@ BACK_ONLY_INLINE_KEYBOARD = {
 }
 
 
-def build_expresspay_url(amount: float, tg_user_id: int) -> str:
-    base = EXPRESSPAY_BASE_URL if EXPRESSPAY_BASE_URL.endswith("/") else f"{EXPRESSPAY_BASE_URL}/"
-    return (
-        f"{base}?A={PAYMENT_CARD}"
-        f"&s={amount:.1f}"
-        f"&c={tg_user_id}"
-        f"&f1={EXPRESSPAY_SERVICE_CODE}"
-        f"&FIELD2=&FIELD3="
-    )
-
-
-def build_topup_keyboard(amount: float, tg_user_id: int) -> dict:
-    pay_url = build_expresspay_url(amount, tg_user_id)
+def build_topup_keyboard() -> dict:
     return {
         "inline_keyboard": [
-            [{"text": "💳 Пардохт (Душанбе Сити)", "url": pay_url}],
             [{"text": "✅ Пардохт кардам", "callback_data": "topup_paid"}],
             [{"text": "⬅️ Бозгашт", "callback_data": "back_main"}],
         ]
@@ -206,6 +189,7 @@ def _normalize_user_record(rec: dict | None) -> dict:
         "pending_price": float(rec.get("pending_price", 0.0)),
         "pending_reqs": int(rec.get("pending_reqs", 0)),
         "pending_topup": float(rec.get("pending_topup", 0.0)),
+        "pending_order_code": str(rec.get("pending_order_code", "")),
     }
 
 
@@ -224,6 +208,7 @@ def _normalize_state(data: dict | None) -> dict:
         norm_users[str(uid_key)] = _normalize_user_record(u_val)
     return {
         "reseller_used": int(data.get("reseller_used", 0)),
+        "order_counter": int(data.get("order_counter", 1000)),
         "users": norm_users,
         "api_clients": data.get("api_clients", {}) if isinstance(data.get("api_clients"), dict) else {},
     }
@@ -282,10 +267,17 @@ def get_user(state: dict, tg_user_id: int) -> dict:
             "pending_price": 0.0,
             "pending_reqs": 0,
             "pending_topup": 0.0,
+            "pending_order_code": "",
         })
     else:
         state["users"][uid_key] = _normalize_user_record(state["users"][uid_key])
     return state["users"][uid_key]
+
+
+def create_topup_order_code(state: dict, tg_user_id: int) -> str:
+    next_num = int(state.get("order_counter", 1000)) + 1
+    state["order_counter"] = next_num
+    return f"ORD-{next_num}-{tg_user_id}"
 
 
 def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> dict | None:
@@ -633,7 +625,7 @@ def webhook():
                 f"💰 <b>Пуркунии баланс ва лимит</b>\n"
                 f"Чанд сомонӣ пур мекунед?\n"
                 f"• Ҳадди ақал: <b>{min_amt} с.</b>\n"
-                f"• Мувофиқи маблағ ба таври худкор лимит низ илова мешавад.",
+                f"• Барои ҳар пуркунӣ рамзи махсуси <b>Ордер</b> дода мешавад.",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
             return "ok", 200
@@ -641,10 +633,15 @@ def webhook():
         if data == "topup_paid":
             amount = float(user.get("pending_topup", MIN_TOPUP_AMOUNT))
             added_lim = calc_limit_from_amount(amount)
+            order_code = str(user.get("pending_order_code") or "").strip()
+            if not order_code:
+                order_code = create_topup_order_code(state, tg_user_id)
+                user["pending_order_code"] = order_code
             if ADMIN_ID and ADMIN_ID.isdigit():
                 send_message(
                     int(ADMIN_ID),
                     f"📥 <b>Дархости пуркунии баланс (бе чек)</b>\n"
+                    f"🧾 Ордер: <code>{order_code}</code>\n"
                     f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
                     f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
                     f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
@@ -656,6 +653,7 @@ def webhook():
                 chat_id,
                 cq_msg_id,
                 f"✅ <b>Дархост сабт шуд!</b>\n"
+                f"🧾 Рақами Ордер: <code>{order_code}</code>\n"
                 f"Агар чек нафиристода бошед, скриншоти пардохтро ба ҳамин чат фиристед.\n"
                 f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
                 MAIN_INLINE_KEYBOARD,
@@ -875,6 +873,10 @@ def webhook():
         added_limit = calc_limit_from_amount(amount)
         target_user["balance"] = new_bal
         target_user["limit_total"] = int(target_user.get("limit_total", 0)) + added_limit
+        target_user["pending_order_code"] = ""
+        target_user["pending_topup"] = 0.0
+        if target_user.get("step") == "waiting_topup_receipt":
+            target_user["step"] = None
         save_state(state)
 
         new_rem = get_user_remaining_limit(target_user)
@@ -988,20 +990,23 @@ def webhook():
             )
             return "ok", 200
 
+        order_code = create_topup_order_code(state, tg_user_id)
         added_lim = calc_limit_from_amount(amount)
         user["pending_topup"] = round(amount, 2)
+        user["pending_order_code"] = order_code
         user["step"] = "waiting_topup_receipt"
         save_state(state)
 
         caption_text = (
+            f"🧾 Ордер: <code>{order_code}</code>\n"
             f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
-            f"🏦 {PAYMENT_BANK}\n"
+            f"🏦 {PAYMENT_BANK} (DC Next)\n"
             f"👤 Соҳиб: {PAYMENT_HOLDER}\n"
             f"💳 Корт (барои копия пахш кунед):\n"
             f"<code>{PAYMENT_CARD}</code>\n\n"
-            f"⚠️ Рақами корт-ро копия кунед ё тугмаи <b>«💳 Пардохт (Душанбе Сити)»</b>-ро пахш кунед ва чекро ба ҳамин чат фиристед 📸"
+            f"⚠️ Ҳангоми фиристодани пул рақами <b>Ордер</b> (<code>{order_code}</code>)-ро дар <b>Комментарий / Шарҳ</b>-и чек нависед ва чекро ба ҳамин чат фиристед 📸"
         )
-        topup_kb = build_topup_keyboard(amount, tg_user_id)
+        topup_kb = build_topup_keyboard()
         if PAYMENT_GUIDE_PHOTO_URL:
             send_photo(chat_id, PAYMENT_GUIDE_PHOTO_URL, caption_text, topup_kb)
         else:
@@ -1011,11 +1016,18 @@ def webhook():
     if user.get("step") == "waiting_topup_receipt":
         amount = float(user.get("pending_topup", MIN_TOPUP_AMOUNT))
         added_lim = calc_limit_from_amount(amount)
+        order_code = str(user.get("pending_order_code") or "").strip()
+        if not order_code:
+            order_code = create_topup_order_code(state, tg_user_id)
+            user["pending_order_code"] = order_code
+            save_state(state)
+
         if has_media and message_id:
             if ADMIN_ID and ADMIN_ID.isdigit():
                 send_message(
                     int(ADMIN_ID),
                     f"📥 <b>Дархости пуркунии баланс</b>\n"
+                    f"🧾 Ордер: <code>{order_code}</code>\n"
                     f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
                     f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
                     f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
@@ -1028,15 +1040,16 @@ def webhook():
             send_message(
                 chat_id,
                 f"✅ Чек қабул шуд! Дархости пуркунии <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит) ба админ фиристода шуд.\n"
+                f"🧾 Рақами Ордер: <code>{order_code}</code>\n"
                 f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
                 MAIN_INLINE_KEYBOARD,
             )
             return "ok", 200
 
-        topup_kb = build_topup_keyboard(amount, tg_user_id)
+        topup_kb = build_topup_keyboard()
         send_message(
             chat_id,
-            "📸 Лутфан скриншот ё чеки пардохтро ба ҳамин чат фиристед ё тугмаҳои зерро истифода баред:",
+            f"📸 Лутфан скриншот ё чеки пардохтро (бо ордери <code>{order_code}</code> дар комментарий) ба ҳамин чат фиристед ё <b>«✅ Пардохт кардам»</b>-ро пахш кунед:",
             topup_kb,
         )
         return "ok", 200

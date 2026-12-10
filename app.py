@@ -2,6 +2,7 @@ import json
 import math
 import os
 import requests
+import time
 from flask import Flask, jsonify, request
 
 app = Flask(__name__)
@@ -218,11 +219,20 @@ def _normalize_state(data: dict | None) -> dict:
     norm_users = {}
     for uid_key, u_val in raw_users.items():
         norm_users[str(uid_key)] = _normalize_user_record(u_val)
+    raw_cd = data.get("uid_like_cooldowns", {}) if isinstance(data.get("uid_like_cooldowns"), dict) else {}
+    norm_cd = {}
+    for uid_k, ts_v in raw_cd.items():
+        try:
+            norm_cd[str(uid_k).strip()] = float(ts_v)
+        except Exception:
+            pass
+
     return {
         "reseller_used": int(data.get("reseller_used", 0)),
         "order_counter": int(data.get("order_counter", 1000)),
         "users": norm_users,
         "api_clients": data.get("api_clients", {}) if isinstance(data.get("api_clients"), dict) else {},
+        "uid_like_cooldowns": norm_cd,
     }
 
 
@@ -543,6 +553,26 @@ def execute_like_order(
         )
         return
 
+    now_ts = time.time()
+    cooldown_sec = 24 * 3600
+    uid_cds = state.setdefault("uid_like_cooldowns", {})
+    last_like_ts = uid_cds.get(str(ff_uid))
+    if isinstance(last_like_ts, (int, float)) and (now_ts - float(last_like_ts)) < cooldown_sec:
+        rem_sec = max(1, int(cooldown_sec - (now_ts - float(last_like_ts))))
+        rem_h = rem_sec // 3600
+        rem_m = (rem_sec % 3600) // 60
+        user["step"] = None
+        save_state(state)
+        send_message(
+            chat_id,
+            f"⏳ <b>Ба ин ID аллакай дар 24 соати охир лайк зада шудааст!</b>\n"
+            f"🆔 UID: <code>{ff_uid}</code>\n"
+            f"🕒 То имкони лайки навбатӣ: <b>{rem_h} соат {rem_m} дақиқа</b> монд.\n"
+            f"💳 Баланс ва лимити шумо бетағйир монд (беҳуда сарф нашуд).",
+            MAIN_INLINE_KEYBOARD,
+        )
+        return
+
     success_reqs = 0
     total_likes_given = 0
     first_before: int | None = None
@@ -568,16 +598,19 @@ def execute_like_order(
             if a_val is not None:
                 last_after = a_val
 
-            # Агар сервер паёми муваффақ дошта бошад, ҳатто агар likes_sent 0 бошад, дархост иҷро шудааст
-            if s_val > 0 or b_val is not None or a_val is not None or str(api_res.get("status", "")).lower() in ("success", "ok"):
+            if s_val > 0:
                 success_reqs += 1
                 total_likes_given += s_val
             else:
-                last_error = str(api_res.get("message") or "Лайк зада нашуд (эҳтимол лимити 24 соатаи ID пур аст)")
+                # Агар лайк илова нашуд (0 лайк), сабт мекунем, ки барои ин UID лимити 24 соата пур аст ва пул намегирем
+                uid_cds[str(ff_uid)] = now_ts
+                last_error = str(api_res.get("message") or "Барои ин UID дар 24 соат аллакай лайк зада шудааст (0 лайк илова шуд)")
+                break
         else:
             last_error = str(api_res.get("error") if isinstance(api_res, dict) else "Сервер ҷавоб надод")
 
-    if success_reqs > 0:
+    if success_reqs > 0 and total_likes_given > 0:
+        uid_cds[str(ff_uid)] = now_ts
         user["limit_used"] = int(user.get("limit_used", 0)) + success_reqs
         state["reseller_used"] = int(state.get("reseller_used", 0)) + success_reqs
         actual_price = round((price / needed_reqs) * success_reqs, 2)
@@ -614,8 +647,8 @@ def execute_like_order(
         err_detail = f"\nСабаб: <code>{last_error}</code>" if last_error else ""
         send_message(
             chat_id,
-            f"❌ <b>Хатогӣ ҳангоми иҷро</b>{err_detail}\n"
-            "Баланс ва лимити шумо бетағйир монд.",
+            f"⚠️ <b>Лайк ирсол нашуд</b>{err_detail}\n"
+            "💳 Баланс ва лимити шумо беҳуда сарф нашуд (бетағйир монд).",
             MAIN_INLINE_KEYBOARD,
         )
 

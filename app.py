@@ -64,8 +64,8 @@ def build_like_menu_keyboard() -> dict:
 ADMIN_ID = os.environ.get("ADMIN_ID", "").strip()
 MIN_TOPUP_AMOUNT = float(os.environ.get("MIN_TOPUP_AMOUNT", "10"))
 PAYMENT_BANK = os.environ.get("PAYMENT_BANK", "Душанбе Сити").strip()
-PAYMENT_HOLDER = os.environ.get("PAYMENT_HOLDER", "Соҳиби корт").strip()
-PAYMENT_CARD = os.environ.get("PAYMENT_CARD", "9762000239541922").strip()
+PAYMENT_HOLDER = os.environ.get("PAYMENT_HOLDER", "@parnetka").strip()
+PAYMENT_CARD = os.environ.get("PAYMENT_CARD", "9762000208700509").strip()
 
 DEFAULT_RULES_TEXT = (
     "📜 <b>Қоидаҳо ва шартҳои истифодаи {brand}:</b>\n\n"

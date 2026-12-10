@@ -436,6 +436,22 @@ def _extract_likes_sent(data: dict, before_val: int | None, after_val: int | Non
     return 0
 
 
+def _extract_player_nickname(data: dict) -> str:
+    for k in ("PlayerNickname", "nickname", "player_name", "name", "NickName", "nick"):
+        val = data.get(k)
+        if val is not None and str(val).strip():
+            return str(val).strip()
+    return ""
+
+
+def _extract_player_region(data: dict) -> str:
+    for k in ("PlayerRegion", "region", "player_region", "server", "Region"):
+        val = data.get(k)
+        if val is not None and str(val).strip():
+            return str(val).strip()
+    return "RU"
+
+
 def call_master_api(ff_uid: str) -> dict:
     srv, key = get_like_api_config()
     if not srv or not key:
@@ -531,6 +547,8 @@ def execute_like_order(
     total_likes_given = 0
     first_before: int | None = None
     last_after: int | None = None
+    player_nickname = ""
+    player_region = "RU"
     last_error = ""
 
     for _ in range(needed_reqs):
@@ -539,6 +557,11 @@ def execute_like_order(
             b_val = _extract_likes_before(api_res)
             a_val = _extract_likes_after(api_res)
             s_val = _extract_likes_sent(api_res, b_val, a_val)
+
+            nick_val = _extract_player_nickname(api_res)
+            if nick_val and not player_nickname:
+                player_nickname = nick_val
+            player_region = _extract_player_region(api_res)
 
             if first_before is None and b_val is not None:
                 first_before = b_val
@@ -566,6 +589,8 @@ def execute_like_order(
         new_rem = get_user_remaining_limit(user)
         new_tot = int(user.get("limit_total", 0))
 
+        name_line = f"👤 Ном: <b>{player_nickname}</b>\n" if player_nickname else ""
+        region_line = f"🌍 Регион: <b>{player_region}</b>\n"
         before_line = f"📉 Пеш аз лайк буд: <b>{first_before}</b>\n" if first_before is not None else ""
         after_line = f"📈 Баъд аз лайк шуд: <b>{last_after}</b>\n" if last_after is not None else ""
 
@@ -573,6 +598,8 @@ def execute_like_order(
             chat_id,
             f"✅ <b>Натиҷаи ирсоли лайк!</b>\n"
             f"🆔 UID: <code>{ff_uid}</code>\n"
+            f"{name_line}"
+            f"{region_line}"
             f"{before_line}"
             f"{after_line}"
             f"❤️ Аз бот рафт: <b>+{total_likes_given}</b> лайк\n"

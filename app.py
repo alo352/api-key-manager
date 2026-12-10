@@ -631,32 +631,19 @@ def webhook():
             return "ok", 200
 
         if data == "topup_paid":
-            amount = float(user.get("pending_topup", MIN_TOPUP_AMOUNT))
-            added_lim = calc_limit_from_amount(amount)
             order_code = str(user.get("pending_order_code") or "").strip()
             if not order_code:
                 order_code = create_topup_order_code(state, tg_user_id)
                 user["pending_order_code"] = order_code
-            if ADMIN_ID and ADMIN_ID.isdigit():
-                send_message(
-                    int(ADMIN_ID),
-                    f"📥 <b>Дархости пуркунии баланс (бе чек)</b>\n"
-                    f"🧾 Ордер: <code>{order_code}</code>\n"
-                    f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
-                    f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
-                    f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
-                    MAIN_INLINE_KEYBOARD,
-                )
-            user["step"] = None
+            user["step"] = "waiting_topup_receipt"
             save_state(state)
             edit_message(
                 chat_id,
                 cq_msg_id,
-                f"✅ <b>Дархост сабт шуд!</b>\n"
-                f"🧾 Рақами Ордер: <code>{order_code}</code>\n"
-                f"Агар чек нафиристода бошед, скриншоти пардохтро ба ҳамин чат фиристед.\n"
-                f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
-                MAIN_INLINE_KEYBOARD,
+                f"📸 <b>Лутфан чекро фиристед!</b>\n"
+                f"🧾 Рақами Ордер: <code>{order_code}</code>\n\n"
+                f"Акс ё скриншоти чеки пардохтро (бо ордери <code>{order_code}</code> дар комментарий) ба ҳамин чат равон кунед.",
+                {"inline_keyboard": []},
             )
             return "ok", 200
 
@@ -759,6 +746,72 @@ def webhook():
                 f"Бо дӯстон мубодила кунед ва аз хизматҳои <b>{BOT_BRAND}</b> истифода баред.",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
+            return "ok", 200
+
+        if data.startswith("confirm_topup_"):
+            if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
+                send_message(chat_id, "⛔ Ин амал танҳо барои админ дастрас аст.", MAIN_INLINE_KEYBOARD)
+                return "ok", 200
+            parts = data.split("_")
+            if len(parts) >= 4 and parts[2].isdigit():
+                target_uid_str = parts[2]
+                try:
+                    amt_val = float("_".join(parts[3:]).replace(",", "."))
+                except ValueError:
+                    amt_val = 0.0
+                if amt_val > 0:
+                    target_u = get_user(state, int(target_uid_str))
+                    new_b = round(float(target_u.get("balance", 0.0)) + amt_val, 2)
+                    add_l = calc_limit_from_amount(amt_val)
+                    target_u["balance"] = new_b
+                    target_u["limit_total"] = int(target_u.get("limit_total", 0)) + add_l
+                    target_u["pending_order_code"] = ""
+                    target_u["pending_topup"] = 0.0
+                    if target_u.get("step") == "waiting_topup_receipt":
+                        target_u["step"] = None
+                    save_state(state)
+                    new_r = get_user_remaining_limit(target_u)
+                    new_t = int(target_u.get("limit_total", 0))
+                    edit_message(
+                        chat_id,
+                        cq_msg_id,
+                        f"✅ Тасдиқ шуд! Ба корбари <code>{target_uid_str}</code> <b>+{amt_val:.2f} с.</b> (+<b>{add_l}</b> лимит) гузаронида шуд.",
+                        {"inline_keyboard": []},
+                    )
+                    send_message(
+                        int(target_uid_str),
+                        f"✅ <b>Пулатон гузашт!</b>\n"
+                        f"💰 Ба балансатон <b>+{amt_val:.2f} с.</b> ва лимитатон <b>+{add_l}</b> илова шуд.\n"
+                        f"💳 Баланси кунунӣ: <b>{new_b:.2f} с.</b>\n"
+                        f"📊 Лимити боқимондаи шумо: <b>{new_r}</b> / {new_t}",
+                        MAIN_INLINE_KEYBOARD,
+                    )
+            return "ok", 200
+
+        if data.startswith("reject_topup_"):
+            if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
+                send_message(chat_id, "⛔ Ин амал танҳо барои админ дастрас аст.", MAIN_INLINE_KEYBOARD)
+                return "ok", 200
+            target_uid_str = data.split("reject_topup_", 1)[1].strip()
+            if target_uid_str.isdigit():
+                target_u = get_user(state, int(target_uid_str))
+                target_u["pending_order_code"] = ""
+                target_u["pending_topup"] = 0.0
+                if target_u.get("step") == "waiting_topup_receipt":
+                    target_u["step"] = None
+                save_state(state)
+                edit_message(
+                    chat_id,
+                    cq_msg_id,
+                    f"❌ Дархости пуркунии корбари <code>{target_uid_str}</code> рад карда шуд.",
+                    {"inline_keyboard": []},
+                )
+                send_message(
+                    int(target_uid_str),
+                    "❌ <b>Дархости пуркунии баланс рад карда шуд.</b>\n"
+                    "Лутфан маблағ, рақами корт ё ордерро санҷида, дубора кӯшиш кунед ё ба админ муроҷиат намоед.",
+                    MAIN_INLINE_KEYBOARD,
+                )
             return "ok", 200
 
         return "ok", 200
@@ -891,7 +944,8 @@ def webhook():
         )
         send_message(
             int(target_uid),
-            f"💰 Баланси шумо <b>+{amount:.2f} с.</b> ва лимитатон <b>+{added_limit}</b> зиёд шуд!\n"
+            f"✅ <b>Пулатон гузашт!</b>\n"
+            f"💰 Ба балансатон <b>+{amount:.2f} с.</b> ва лимитатон <b>+{added_limit}</b> илова шуд.\n"
             f"💳 Баланси кунунӣ: <b>{new_bal:.2f} с.</b>\n"
             f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_tot}",
             MAIN_INLINE_KEYBOARD,
@@ -1024,6 +1078,20 @@ def webhook():
 
         if has_media and message_id:
             if ADMIN_ID and ADMIN_ID.isdigit():
+                confirm_kb = {
+                    "inline_keyboard": [
+                        [
+                            {
+                                "text": f"✅ Тасдиқ (+{amount:g} с.)",
+                                "callback_data": f"confirm_topup_{tg_user_id}_{amount:g}",
+                            },
+                            {
+                                "text": "❌ Рад кардан",
+                                "callback_data": f"reject_topup_{tg_user_id}",
+                            },
+                        ]
+                    ]
+                }
                 send_message(
                     int(ADMIN_ID),
                     f"📥 <b>Дархости пуркунии баланс</b>\n"
@@ -1031,7 +1099,7 @@ def webhook():
                     f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
                     f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
                     f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
-                    MAIN_INLINE_KEYBOARD,
+                    confirm_kb,
                 )
                 forward_message(int(ADMIN_ID), chat_id, message_id)
 
@@ -1039,10 +1107,10 @@ def webhook():
             save_state(state)
             send_message(
                 chat_id,
-                f"✅ Чек қабул шуд! Дархости пуркунии <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит) ба админ фиристода шуд.\n"
+                f"✅ <b>Дархост сабт шуд!</b>\n"
                 f"🧾 Рақами Ордер: <code>{order_code}</code>\n"
-                f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
-                MAIN_INLINE_KEYBOARD,
+                f"⏳ Баъд аз <b>5 минут</b> пул ба балансатон гузаронида мешавад.",
+                {"inline_keyboard": []},
             )
             return "ok", 200
 

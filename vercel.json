@@ -10,5 +10,11 @@
       "src": "/(.*)",
       "dest": "app.py"
     }
+  ],
+  "crons": [
+    {
+      "path": "/cron/autolike",
+      "schedule": "0 12 * * *"
+    }
   ]
 }

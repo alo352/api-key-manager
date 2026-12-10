@@ -14,13 +14,15 @@ BOT_BRAND = os.environ.get("BOT_BRAND", "FF LIKES SHOP").strip()
 MASTER_API_URL = os.environ.get("MASTER_API_URL", "https://api.freefirelike.com/like").strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", "").strip()
 
-RESELLER_MAX_REQUESTS = int(os.environ.get("RESELLER_MAX_REQUESTS", "200"))
+# Чанд лимит барои ҳар 1 сомонии пуршуда (аз рӯи талабот: 10 с. -> 10 лимит, 50 с. -> 50 лимит)
+LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 
 # Нархи 200 лайк = 2.00 сомонӣ (аз 10.00 с. пас аз хариди 200 лайк 8.00 с. мемонад)
 PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
 PRICE_PER_100_LIKES = PRICE_PER_200_LIKES / 2.0
 
 INITIAL_USER_BALANCE = float(os.environ.get("INITIAL_USER_BALANCE", "10.0"))
+INITIAL_USER_LIMIT = int(os.environ.get("INITIAL_USER_LIMIT", str(math.floor(INITIAL_USER_BALANCE * LIMIT_PER_SOMONI))))
 
 LIKE_PACKAGES = [
     200,
@@ -45,6 +47,10 @@ def calc_package_reqs(likes: int) -> int:
     return max(1, math.ceil(likes / 100.0))
 
 
+def calc_limit_from_amount(amount: float) -> int:
+    return max(0, int(math.floor(amount * LIMIT_PER_SOMONI)))
+
+
 def build_like_menu_keyboard() -> dict:
     rows = []
     for likes in LIKE_PACKAGES:
@@ -66,7 +72,7 @@ DEFAULT_RULES_TEXT = (
     "1. <b>Маҳдудияти 24 соат:</b> Барои ҳар як ID-и Free Fire танҳо дар <b>24 соат як бор</b> лайк зада мешавад.\n"
     "2. <b>Санҷиши ID:</b> ID-и Free Fire-ро бодиққат ворид кунед; масъулияти хато бар дӯши корбар аст.\n"
     "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (2.00 с.)</b> то <b>20000 лайк (200.00 с.)</b> пешниҳод мешаванд.\n"
-    "4. <b>Пуркунии баланс:</b> Ҳадди ақал аз маблағи муқарраршуда оғоз шуда, пас аз пардохт чек ё тасдиқ фиристода мешавад.\n"
+    "4. <b>Пуркунии баланс ва лимит:</b> Ҳангоми пуркунии баланс ба таври худкор мувофиқи маблағ лимит низ илова мешавад.\n"
     "5. <b>Баргашти маблағ:</b> Маблағ барои фармоишҳои бомуваффақият иҷрошуда баргардонида намешавад.\n"
     "6. <b>Амният ва одоб:</b> Спам, дархостҳои пайдарпай ё кӯшиши сӯиистифода боиси баста шудани дастрасӣ мегардад."
 ).format(brand=BOT_BRAND)
@@ -156,9 +162,22 @@ def _normalize_user_record(rec: dict | None) -> dict:
         bal = round(float(raw_bal), 2)
     except Exception:
         bal = INITIAL_USER_BALANCE if not has_initialized else 0.0
+
+    default_lim = INITIAL_USER_LIMIT if not has_initialized else 0
+    try:
+        lim_total = int(rec.get("limit_total", default_lim))
+    except Exception:
+        lim_total = default_lim
+    try:
+        lim_used = int(rec.get("limit_used", 0))
+    except Exception:
+        lim_used = 0
+
     return {
         "initialized": True,
         "balance": bal,
+        "limit_total": max(0, lim_total),
+        "limit_used": max(0, lim_used),
         "orders_count": int(rec.get("orders_count", 0)),
         "step": rec.get("step"),
         "pending_likes": int(rec.get("pending_likes", 0)),
@@ -166,6 +185,12 @@ def _normalize_user_record(rec: dict | None) -> dict:
         "pending_reqs": int(rec.get("pending_reqs", 0)),
         "pending_topup": float(rec.get("pending_topup", 0.0)),
     }
+
+
+def get_user_remaining_limit(user: dict) -> int:
+    total = int(user.get("limit_total", 0))
+    used = int(user.get("limit_used", 0))
+    return max(0, total - used)
 
 
 def _normalize_state(data: dict | None) -> dict:
@@ -204,7 +229,6 @@ def load_state() -> dict:
             if raw:
                 data = json.loads(raw) if isinstance(raw, str) else raw
                 return _normalize_state(data)
-            # Агар дар калиди нав ҳанӯз чизе нест, аз файли муваққатӣ мехонем
             return _load_file_state()
         except Exception:
             return _load_file_state()
@@ -228,6 +252,8 @@ def get_user(state: dict, tg_user_id: int) -> dict:
         state["users"][uid_key] = _normalize_user_record({
             "initialized": True,
             "balance": INITIAL_USER_BALANCE,
+            "limit_total": INITIAL_USER_LIMIT,
+            "limit_used": 0,
             "orders_count": 0,
             "step": None,
             "pending_likes": 0,
@@ -364,25 +390,25 @@ def execute_like_order(
     state = load_state()
     user = get_user(state, tg_user_id)
 
-    reseller_remaining = max(0, RESELLER_MAX_REQUESTS - int(state["reseller_used"]))
-    if reseller_remaining <= 0:
+    user_remaining = get_user_remaining_limit(user)
+    if user_remaining <= 0:
         user["step"] = None
         save_state(state)
         send_message(
             chat_id,
-            "⛔ <b>Лимит ба охир расид</b>\n"
-            "Лимити умумии бастаи реселлер тамом шудааст. Лутфан ба админ муроҷиат кунед.",
+            "⛔ <b>Лимити шахсии шумо тамом шуд</b>\n"
+            "Барои зиёд кардани лимит ва баланс бахши <b>💰 Пур кардан</b>-ро истифода баред.",
             MAIN_INLINE_KEYBOARD,
         )
         return
 
-    if reseller_remaining < needed_reqs:
+    if user_remaining < needed_reqs:
         user["step"] = None
         save_state(state)
         send_message(
             chat_id,
-            f"⚠️ <b>Лимит нокифоя аст</b>\n"
-            f"Барои ин фармоиш <b>{needed_reqs}</b> лимит лозим аст, аммо <b>{reseller_remaining}</b> лимит боқӣ мондааст.",
+            f"⚠️ <b>Лимити шумо нокифоя аст</b>\n"
+            f"Барои ин фармоиш <b>{needed_reqs}</b> лимит лозим аст, аммо дар ҳисоби шумо <b>{user_remaining}</b> лимит боқӣ мондааст.",
             MAIN_INLINE_KEYBOARD,
         )
         return
@@ -413,14 +439,16 @@ def execute_like_order(
                 pass
 
     if success_reqs > 0:
-        state["reseller_used"] = int(state["reseller_used"]) + success_reqs
+        user["limit_used"] = int(user.get("limit_used", 0)) + success_reqs
+        state["reseller_used"] = int(state.get("reseller_used", 0)) + success_reqs
         actual_price = round((price / needed_reqs) * success_reqs, 2)
         user["balance"] = round(max(0.0, balance - actual_price), 2)
         user["orders_count"] = int(user.get("orders_count", 0)) + 1
         user["step"] = None
         save_state(state)
 
-        new_rem = max(0, RESELLER_MAX_REQUESTS - int(state["reseller_used"]))
+        new_rem = get_user_remaining_limit(user)
+        new_tot = int(user.get("limit_total", 0))
         send_message(
             chat_id,
             f"✅ <b>Фармоиш бомуваффақият иҷро шуд!</b>\n"
@@ -428,7 +456,7 @@ def execute_like_order(
             f"❤️ Лайк: <b>{likes}</b> (воқеӣ аз API: <b>{total_likes_given}</b>)\n"
             f"💸 Сарф шуд: <b>{actual_price:.2f} с.</b>\n"
             f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
-            f"📊 Лимити боқимонда: <b>{new_rem}</b> / {RESELLER_MAX_REQUESTS}",
+            f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_tot}",
             MAIN_INLINE_KEYBOARD,
         )
     else:
@@ -478,13 +506,6 @@ def reseller_api():
             "remaining": 0,
         }), 429
 
-    reseller_remaining = max(0, RESELLER_MAX_REQUESTS - int(state["reseller_used"]))
-    if reseller_remaining <= 0:
-        return jsonify({
-            "status": "error",
-            "error": "Provider master limit exhausted",
-        }), 503
-
     api_res = call_master_api(ff_uid)
     if not isinstance(api_res, dict) or "error" in api_res:
         return jsonify({
@@ -495,7 +516,7 @@ def reseller_api():
     client_info["used"] = client_used + 1
     api_clients[client_key] = client_info
     state["api_clients"] = api_clients
-    state["reseller_used"] = int(state["reseller_used"]) + 1
+    state["reseller_used"] = int(state.get("reseller_used", 0)) + 1
     save_state(state)
 
     new_client_remaining = max(0, client_limit - int(client_info["used"]))
@@ -567,21 +588,23 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                f"💰 <b>Пуркунии баланс</b>\n"
+                f"💰 <b>Пуркунии баланс ва лимит</b>\n"
                 f"Чанд сомонӣ пур мекунед?\n"
-                f"• Ҳадди ақал: <b>{min_amt} с.</b>",
+                f"• Ҳадди ақал: <b>{min_amt} с.</b>\n"
+                f"• Мувофиқи маблағ ба таври худкор лимит низ илова мешавад.",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
             return "ok", 200
 
         if data == "topup_paid":
             amount = float(user.get("pending_topup", MIN_TOPUP_AMOUNT))
+            added_lim = calc_limit_from_amount(amount)
             if ADMIN_ID and ADMIN_ID.isdigit():
                 send_message(
                     int(ADMIN_ID),
                     f"📥 <b>Дархости пуркунии баланс (бе чек)</b>\n"
                     f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
-                    f"💰 Маблағ: <b>{amount:.2f} с.</b>\n"
+                    f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
                     f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
                     MAIN_INLINE_KEYBOARD,
                 )
@@ -636,19 +659,22 @@ def webhook():
             return "ok", 200
 
         if data == "menu_balance":
-            rem = max(0, RESELLER_MAX_REQUESTS - int(state["reseller_used"]))
+            rem = get_user_remaining_limit(user)
+            tot = int(user.get("limit_total", 0))
             edit_message(
                 chat_id,
                 cq_msg_id,
                 f"💳 <b>Баланси ман</b>\n"
                 f"💰 Баланси ҷорӣ: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
-                f"📊 Лимити боқимонда: <b>{rem}</b> / {RESELLER_MAX_REQUESTS}",
+                f"📊 Лимити боқимондаи шумо: <b>{rem}</b> / {tot}",
                 MAIN_INLINE_KEYBOARD,
             )
             return "ok", 200
 
         if data == "menu_profile":
             orders_cnt = int(user.get("orders_count", 0))
+            rem = get_user_remaining_limit(user)
+            tot = int(user.get("limit_total", 0))
             edit_message(
                 chat_id,
                 cq_msg_id,
@@ -656,6 +682,7 @@ def webhook():
                 f"• Ном: <b>{first_name}</b>\n"
                 f"• ID: <code>{tg_user_id}</code>\n"
                 f"• Баланс: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
+                f"• Лимит: <b>{rem}</b> / {tot}\n"
                 f"• Фармоишҳои иҷрошуда: <b>{orders_cnt}</b>",
                 MAIN_INLINE_KEYBOARD,
             )
@@ -803,19 +830,26 @@ def webhook():
 
         target_user = get_user(state, int(target_uid))
         new_bal = round(float(target_user.get("balance", 0.0)) + amount, 2)
+        added_limit = calc_limit_from_amount(amount)
         target_user["balance"] = new_bal
+        target_user["limit_total"] = int(target_user.get("limit_total", 0)) + added_limit
         save_state(state)
+
+        new_rem = get_user_remaining_limit(target_user)
+        new_tot = int(target_user.get("limit_total", 0))
 
         send_message(
             chat_id,
-            f"✅ Баланси корбари <code>{target_uid}</code> <b>+{amount:.2f} с.</b> зиёд шуд.\n"
-            f"💳 Баланси нав: <b>{new_bal:.2f} с.</b>",
+            f"✅ Баланс ва лимити корбари <code>{target_uid}</code> зиёд шуд!\n"
+            f"💰 Илова шуд: <b>+{amount:.2f} с.</b> (Баланси нав: <b>{new_bal:.2f} с.</b>)\n"
+            f"📊 Лимит: <b>+{added_limit}</b> (Боқимонда: <b>{new_rem}</b> / {new_tot})",
             MAIN_INLINE_KEYBOARD,
         )
         send_message(
             int(target_uid),
-            f"💰 Баланси шумо <b>+{amount:.2f} с.</b> пур карда шуд!\n"
-            f"💳 Баланси кунунӣ: <b>{new_bal:.2f} с.</b>",
+            f"💰 Баланси шумо <b>+{amount:.2f} с.</b> ва лимитатон <b>+{added_limit}</b> зиёд шуд!\n"
+            f"💳 Баланси кунунӣ: <b>{new_bal:.2f} с.</b>\n"
+            f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_tot}",
             MAIN_INLINE_KEYBOARD,
         )
         return "ok", 200
@@ -912,13 +946,14 @@ def webhook():
             )
             return "ok", 200
 
+        added_lim = calc_limit_from_amount(amount)
         user["pending_topup"] = round(amount, 2)
         user["step"] = "waiting_topup_receipt"
         save_state(state)
 
         send_message(
             chat_id,
-            f"💰 Маблағ: <b>{amount:.2f} с.</b>\n"
+            f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
             f"🏦 {PAYMENT_BANK}\n"
             f"👤 Соҳиб: {PAYMENT_HOLDER}\n"
             f"💳 Корт (барои копия пахш кунед):\n"
@@ -930,13 +965,14 @@ def webhook():
 
     if user.get("step") == "waiting_topup_receipt":
         amount = float(user.get("pending_topup", MIN_TOPUP_AMOUNT))
+        added_lim = calc_limit_from_amount(amount)
         if has_media and message_id:
             if ADMIN_ID and ADMIN_ID.isdigit():
                 send_message(
                     int(ADMIN_ID),
                     f"📥 <b>Дархости пуркунии баланс</b>\n"
                     f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
-                    f"💰 Маблағ: <b>{amount:.2f} с.</b>\n"
+                    f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
                     f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
                     MAIN_INLINE_KEYBOARD,
                 )
@@ -946,7 +982,7 @@ def webhook():
             save_state(state)
             send_message(
                 chat_id,
-                f"✅ Чек қабул шуд! Дархости пуркунии <b>{amount:.2f} с.</b> ба админ фиристода шуд.\n"
+                f"✅ Чек қабул шуд! Дархости пуркунии <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит) ба админ фиристода шуд.\n"
                 f"🆔 ID-и шумо: <code>{tg_user_id}</code>",
                 MAIN_INLINE_KEYBOARD,
             )

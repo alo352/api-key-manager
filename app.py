@@ -14,7 +14,7 @@ BOT_BRAND = os.environ.get("BOT_BRAND", "FF LIKES SHOP").strip()
 MASTER_API_URL = os.environ.get("MASTER_API_URL", "https://api.freefirelike.com/like").strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", "").strip()
 
-# Чанд лимит барои ҳар 1 сомонии пуршуда (аз рӯи талабот: 10 с. -> 10 лимит, 50 с. -> 50 лимит)
+# Чанд лимит барои ҳар 1 сомонии пуршуда (10 с. -> 10 лимит, 50 с. -> 50 лимит)
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 
 # Нархи 200 лайк = 2.00 сомонӣ (аз 10.00 с. пас аз хариди 200 лайк 8.00 с. мемонад)
@@ -67,6 +67,13 @@ PAYMENT_BANK = os.environ.get("PAYMENT_BANK", "Душанбе Сити").strip()
 PAYMENT_HOLDER = os.environ.get("PAYMENT_HOLDER", "@parnetka").strip()
 PAYMENT_CARD = os.environ.get("PAYMENT_CARD", "9762000208700509").strip()
 
+# Линки сурати роҳнамои DC бо ишораҳо (дар Vercel -> PAYMENT_GUIDE_PHOTO_URL гузоред)
+PAYMENT_GUIDE_PHOTO_URL = os.environ.get("PAYMENT_GUIDE_PHOTO_URL", "").strip()
+
+# Формати пардохти ExpressPay / Душанбе Сити
+EXPRESSPAY_BASE_URL = os.environ.get("EXPRESSPAY_BASE_URL", "http://pay.expresspay.tj/").strip()
+EXPRESSPAY_SERVICE_CODE = os.environ.get("EXPRESSPAY_SERVICE_CODE", "133").strip()
+
 DEFAULT_RULES_TEXT = (
     "📜 <b>Қоидаҳо ва шартҳои истифодаи {brand}:</b>\n\n"
     "1. <b>Маҳдудияти 24 соат:</b> Барои ҳар як ID-и Free Fire танҳо дар <b>24 соат як бор</b> лайк зада мешавад.\n"
@@ -114,18 +121,33 @@ MAIN_INLINE_KEYBOARD = {
 
 LIKE_MENU_INLINE_KEYBOARD = build_like_menu_keyboard()
 
-TOPUP_CONFIRM_INLINE_KEYBOARD = {
-    "inline_keyboard": [
-        [{"text": "✅ Пардохт кардам", "callback_data": "topup_paid"}],
-        [{"text": "⬅️ Бозгашт", "callback_data": "back_main"}],
-    ]
-}
-
 BACK_ONLY_INLINE_KEYBOARD = {
     "inline_keyboard": [
         [{"text": "⬅️ Бозгашт", "callback_data": "back_main"}],
     ]
 }
+
+
+def build_expresspay_url(amount: float, tg_user_id: int) -> str:
+    base = EXPRESSPAY_BASE_URL if EXPRESSPAY_BASE_URL.endswith("/") else f"{EXPRESSPAY_BASE_URL}/"
+    return (
+        f"{base}?A={PAYMENT_CARD}"
+        f"&s={amount:.1f}"
+        f"&c={tg_user_id}"
+        f"&f1={EXPRESSPAY_SERVICE_CODE}"
+        f"&FIELD2=&FIELD3="
+    )
+
+
+def build_topup_keyboard(amount: float, tg_user_id: int) -> dict:
+    pay_url = build_expresspay_url(amount, tg_user_id)
+    return {
+        "inline_keyboard": [
+            [{"text": "💳 Пардохт (Душанбе Сити)", "url": pay_url}],
+            [{"text": "✅ Пардохт кардам", "callback_data": "topup_paid"}],
+            [{"text": "⬅️ Бозгашт", "callback_data": "back_main"}],
+        ]
+    }
 
 
 def _redis_enabled() -> bool:
@@ -280,6 +302,26 @@ def send_message(chat_id: int, text: str, reply_markup: dict | None = None) -> d
         return resp.json()
     except Exception:
         return None
+
+
+def send_photo(chat_id: int, photo_url: str, caption: str, reply_markup: dict | None = None) -> dict | None:
+    if not TG_API or not photo_url:
+        return send_message(chat_id, caption, reply_markup)
+    payload = {
+        "chat_id": chat_id,
+        "photo": photo_url,
+        "caption": caption,
+        "parse_mode": "HTML",
+        "reply_markup": reply_markup if reply_markup is not None else MAIN_INLINE_KEYBOARD,
+    }
+    try:
+        resp = requests.post(f"{TG_API}/sendPhoto", json=payload, timeout=12)
+        data = resp.json()
+        if isinstance(data, dict) and data.get("ok"):
+            return data
+    except Exception:
+        pass
+    return send_message(chat_id, caption, reply_markup)
 
 
 def edit_message(chat_id: int, message_id: int, text: str, reply_markup: dict | None = None) -> dict | None:
@@ -951,16 +993,19 @@ def webhook():
         user["step"] = "waiting_topup_receipt"
         save_state(state)
 
-        send_message(
-            chat_id,
+        caption_text = (
             f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
             f"🏦 {PAYMENT_BANK}\n"
             f"👤 Соҳиб: {PAYMENT_HOLDER}\n"
             f"💳 Корт (барои копия пахш кунед):\n"
             f"<code>{PAYMENT_CARD}</code>\n\n"
-            f"⚠️ Рақами корт-ро копия кунед, пардохтро анҷом диҳед ва чекро ба ҳамин чат фиристед 📸",
-            TOPUP_CONFIRM_INLINE_KEYBOARD,
+            f"⚠️ Рақами корт-ро копия кунед ё тугмаи <b>«💳 Пардохт (Душанбе Сити)»</b>-ро пахш кунед ва чекро ба ҳамин чат фиристед 📸"
         )
+        topup_kb = build_topup_keyboard(amount, tg_user_id)
+        if PAYMENT_GUIDE_PHOTO_URL:
+            send_photo(chat_id, PAYMENT_GUIDE_PHOTO_URL, caption_text, topup_kb)
+        else:
+            send_message(chat_id, caption_text, topup_kb)
         return "ok", 200
 
     if user.get("step") == "waiting_topup_receipt":
@@ -988,10 +1033,11 @@ def webhook():
             )
             return "ok", 200
 
+        topup_kb = build_topup_keyboard(amount, tg_user_id)
         send_message(
             chat_id,
-            "📸 Лутфан скриншот ё чеки пардохтро ба ҳамин чат фиристед ё <b>«✅ Пардохт кардам»</b>-ро пахш кунед:",
-            TOPUP_CONFIRM_INLINE_KEYBOARD,
+            "📸 Лутфан скриншот ё чеки пардохтро ба ҳамин чат фиристед ё тугмаҳои зерро истифода баред:",
+            topup_kb,
         )
         return "ok", 200
 

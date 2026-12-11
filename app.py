@@ -93,9 +93,9 @@ def build_like_menu_keyboard() -> dict:
         price = calc_package_price(likes)
         if is_autolike_package(likes):
             days = calc_autolike_days(likes)
-            label = f"🔄 {likes} лайк (Авто {days}р.) — {price:.2f} с."
+            label = f"🔄 {likes} лайк • {days}р. — {price:.2f} с."
         else:
-            label = f"⚡ {likes} лайк (Якбора) — {price:.2f} с."
+            label = f"⚡ {likes} лайк • 1р. — {price:.2f} с."
         rows.append([{"text": label, "callback_data": f"pack_{likes}"}])
     rows.append([{"text": "⬅️ Бозгашт", "callback_data": "back_main"}])
     return {"inline_keyboard": rows}
@@ -592,7 +592,7 @@ def main_menu_text(first_name: str, tg_user_id: int) -> str:
         f"🔥 <b>{BOT_BRAND}</b> — Лайки 100% расмӣ ва фаврии Free Fire!\n"
         f"Салом, <b>{clean_name}</b>! 🆔 <code>{tg_user_id}</code>\n\n"
         f"⚡ <b>200 лайк дар 10 сония</b> (ҳамагӣ {PRICE_PER_200_LIKES:.2f} с.)\n"
-        f"🔄 <b>Авто-лайк (аз 400 то 20 000):</b> ҳар рӯз худкор лайк меравад!\n"
+        f"🔄 <b>Авто-лайк (400–40 000):</b> ҳар рӯз худкор лайк меравад!\n"
         f"🎁 <b>Бонус:</b> Дӯстонро даъват кунед — <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ва <b>{pct}%</b> аз пуркунии онҳо гиред!\n\n"
         f"👇 Бахши дилхоҳро интихоб кунед:"
     )
@@ -1039,7 +1039,7 @@ def webhook():
                 cq_msg_id,
                 "🔥 <b>Лайки расмии Free Fire</b>\n"
                 "⚡ <b>Якбора (200 лайк):</b> дар 10 сония ба профил меравад\n"
-                "🔄 <b>Авто-лайк (400–20000):</b> ҳар рӯз соати муайян 200 лайк худкор меравад!\n"
+                "🔄 <b>Авто-лайк (400–40 000):</b> ҳар рӯз соати муайян 200 лайк худкор меравад!\n"
                 "⚠️ Барои ҳар UID дар 24 соат 1 бор зада мешавад.\n\n"
                 "👇 Бастаи дилхоҳро интихоб кунед:",
                 LIKE_MENU_INLINE_KEYBOARD,

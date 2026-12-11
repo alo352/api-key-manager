@@ -24,7 +24,7 @@ MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 
 # Бонуси рефералӣ (бо сомонӣ) барои ҳар дӯсти нави воридшуда (0.50 с. = 50 дирам; метавонед дар Vercel иваз кунед)
-REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.50"))
+REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.33"))
 # Фоизи мукофот аз пуркунии баланси дӯст (масалан 10% = 0.10)
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 

@@ -12,6 +12,7 @@ application = app
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}" if BOT_TOKEN else ""
 BOT_BRAND = os.environ.get("BOT_BRAND", "FF LIKES SHOP").strip()
+BOT_USERNAME = os.environ.get("BOT_USERNAME", "").strip().lstrip("@")
 
 # Сервер ва ключи лайк танҳо тавассути Environment Variables гузошта мешаванд
 LIKE_SERVER_URL = os.environ.get("LIKE_SERVER_URL", "").strip()
@@ -21,6 +22,11 @@ MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 
 # Чанд лимит барои ҳар 1 сомонии пуршуда (10 с. -> 10 лимит, 50 с. -> 50 лимит)
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
+
+# Бонуси рефералӣ (бо сомонӣ) барои ҳар дӯсти нави воридшуда (0.50 с. = 50 дирам; метавонед дар Vercel иваз кунед)
+REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.50"))
+# Фоизи мукофот аз пуркунии баланси дӯст (масалан 10% = 0.10)
+REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 
 # Нархи 200 лайк = 2.00 сомонӣ (аз 10.00 с. пас аз хариди 200 лайк 8.00 с. мемонад)
 PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
@@ -215,6 +221,9 @@ def _normalize_user_record(rec: dict | None) -> dict:
         "pending_reqs": int(rec.get("pending_reqs", 0)),
         "pending_topup": float(rec.get("pending_topup", 0.0)),
         "pending_order_code": str(rec.get("pending_order_code", "")),
+        "referred_by": str(rec.get("referred_by", "")).strip(),
+        "referrals_count": int(rec.get("referrals_count", 0)),
+        "referral_earned": round(float(rec.get("referral_earned", 0.0)), 2),
     }
 
 
@@ -245,6 +254,7 @@ def _normalize_state(data: dict | None) -> dict:
     return {
         "reseller_used": int(data.get("reseller_used", 0)),
         "order_counter": int(data.get("order_counter", 1000)),
+        "bot_username": str(data.get("bot_username", "")).strip().lstrip("@"),
         "users": norm_users,
         "api_clients": data.get("api_clients", {}) if isinstance(data.get("api_clients"), dict) else {},
         "uid_like_cooldowns": norm_cd,
@@ -291,6 +301,28 @@ def save_state(state: dict) -> None:
     _save_file_state(payload)
 
 
+def get_bot_username(state: dict) -> str:
+    if BOT_USERNAME:
+        return BOT_USERNAME
+    cached = str(state.get("bot_username", "")).strip().lstrip("@")
+    if cached:
+        return cached
+    if not TG_API:
+        return ""
+    try:
+        resp = requests.get(f"{TG_API}/getMe", timeout=8)
+        data = resp.json()
+        if isinstance(data, dict) and data.get("ok"):
+            uname = str(data.get("result", {}).get("username", "")).strip().lstrip("@")
+            if uname:
+                state["bot_username"] = uname
+                save_state(state)
+                return uname
+    except Exception:
+        pass
+    return ""
+
+
 def get_user(state: dict, tg_user_id: int) -> dict:
     uid_key = str(tg_user_id)
     if uid_key not in state["users"]:
@@ -306,10 +338,39 @@ def get_user(state: dict, tg_user_id: int) -> dict:
             "pending_reqs": 0,
             "pending_topup": 0.0,
             "pending_order_code": "",
+            "referred_by": "",
+            "referrals_count": 0,
+            "referral_earned": 0.0,
         })
     else:
         state["users"][uid_key] = _normalize_user_record(state["users"][uid_key])
     return state["users"][uid_key]
+
+
+def apply_referral_topup_bonus(state: dict, target_uid_str: str, topup_amount: float) -> tuple[str, float]:
+    """Агар корбар тавассути реферал омада бошад, ба даъваткунанда фоизи мукофот медиҳад."""
+    if REFERRAL_TOPUP_PERCENT <= 0 or topup_amount <= 0:
+        return "", 0.0
+    target_u = state.get("users", {}).get(str(target_uid_str))
+    if not isinstance(target_u, dict):
+        return "", 0.0
+    ref_id = str(target_u.get("referred_by", "")).strip()
+    if not ref_id or not ref_id.isdigit() or ref_id == str(target_uid_str):
+        return "", 0.0
+    if ref_id not in state.get("users", {}):
+        return "", 0.0
+
+    bonus = round(topup_amount * REFERRAL_TOPUP_PERCENT, 2)
+    if bonus <= 0:
+        return "", 0.0
+
+    ref_user = get_user(state, int(ref_id))
+    ref_user["balance"] = round(float(ref_user.get("balance", 0.0)) + bonus, 2)
+    ref_user["referral_earned"] = round(float(ref_user.get("referral_earned", 0.0)) + bonus, 2)
+    add_lim = calc_limit_from_amount(bonus)
+    if add_lim > 0:
+        ref_user["limit_total"] = int(ref_user.get("limit_total", 0)) + add_lim
+    return ref_id, bonus
 
 
 def create_topup_order_code(state: dict, tg_user_id: int) -> str:
@@ -511,13 +572,14 @@ def call_master_api(ff_uid: str) -> dict:
 
 def main_menu_text(first_name: str, tg_user_id: int) -> str:
     clean_name = (first_name or "корбар").strip()
+    pct = int(round(REFERRAL_TOPUP_PERCENT * 100))
     return (
-        f"✨ <b>{BOT_BRAND}</b> ✨\n"
-        f"Салом, <b>{clean_name}</b>! Хуш омадед.\n"
-        f"🆔 ID: <code>{tg_user_id}</code>\n\n"
-        f"• ❤️ Лайки фаврии Free Fire\n"
-        f"• 💳 Пардохти қулай ва ҳисоби дақиқ\n\n"
-        f"Бахши дилхоҳро интихоб кунед:"
+        f"🔥 <b>{BOT_BRAND}</b> — Лайки 100% расмӣ ва фаврии Free Fire!\n"
+        f"Салом, <b>{clean_name}</b>! 🆔 <code>{tg_user_id}</code>\n\n"
+        f"⚡ <b>200 лайк дар 10 сония</b> (ҳамагӣ {PRICE_PER_200_LIKES:.2f} с.)\n"
+        f"🔄 <b>Авто-лайк (аз 400 то 20 000):</b> ҳар рӯз худкор лайк меравад!\n"
+        f"🎁 <b>Бонус:</b> Дӯстонро даъват кунед — <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ва <b>{pct}%</b> аз пуркунии онҳо гиред!\n\n"
+        f"👇 Бахши дилхоҳро интихоб кунед:"
     )
 
 
@@ -617,7 +679,6 @@ def execute_like_order(
                 success_reqs += 1
                 total_likes_given += s_val
             else:
-                # Агар лайк илова нашуд (0 лайк), сабт мекунем, ки барои ин UID лимити 24 соата пур аст ва пул намегирем
                 uid_cds[str(ff_uid)] = now_ts
                 last_error = str(api_res.get("message") or "Барои ин UID дар 24 соат аллакай лайк зада шудааст (0 лайк илова шуд)")
                 break
@@ -632,8 +693,6 @@ def execute_like_order(
         time_str = datetime.datetime.fromtimestamp(now_ts).strftime("%H:%M")
 
         if is_autolike_package(likes):
-            # Барои бастаҳои >= 400 то 20000: тамоми лимит ва маблағи баста ҳамон лаҳза гирифта мешавад
-            # ва рӯзи аввал 1 дархост/лимит истифода мешавад; боқимонда дар давоми рӯзҳои баста ҳар рӯз дар ҳамин вақт иҷро мешавад
             total_days = calc_autolike_days(likes)
             rem_days = max(0, total_days - 1)
             user["limit_used"] = int(user.get("limit_used", 0)) + needed_reqs
@@ -679,7 +738,8 @@ def execute_like_order(
                 f"⏳ Рӯзҳои боқимондаи авто-лайк: <b>{rem_days}</b> рӯз\n"
                 f"💸 Сарф шуд: <b>{price:.2f} с.</b> (лимити гирифташуда: <b>{needed_reqs}</b>)\n"
                 f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
-                f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}",
+                f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}\n\n"
+                f"🎁 <i>Дӯстонро даъват кунед ва лайки ройгон гиред -> бахши 👥 Реферал!</i>",
                 MAIN_INLINE_KEYBOARD,
             )
         else:
@@ -708,7 +768,8 @@ def execute_like_order(
                 f"❤️ Аз бот рафт: <b>+{total_likes_given}</b> лайк\n"
                 f"💸 Сарф шуд: <b>{actual_price:.2f} с.</b>\n"
                 f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
-                f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}",
+                f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}\n\n"
+                f"🎁 <i>Дӯстонро даъват кунед ва лайки ройгон гиред -> бахши 👥 Реферал!</i>",
                 MAIN_INLINE_KEYBOARD,
             )
     else:
@@ -825,8 +886,6 @@ def cron_autolike():
         pkg_likes = int(job.get("package_likes", 0))
         sched_time = str(job.get("schedule_time") or datetime.datetime.fromtimestamp(now_ts).strftime("%H:%M"))
 
-        u_rec = get_user(state, uid_int)
-
         api_res = call_master_api(ff_uid)
         if isinstance(api_res, dict) and "error" not in api_res:
             b_val = _extract_likes_before(api_res)
@@ -934,7 +993,7 @@ def webhook():
                 cq_msg_id,
                 f"💰 <b>Пуркунии баланс ва лимит</b>\n"
                 f"Чанд сомонӣ пур мекунед?\n"
-                f"• Ҳадди ақал: <b>{min_amt} с.</b>\n"
+                f"• Ҳадди ақал: <b>{min_amt} с.</b> (1 с. = 1 лимит = 100 лайк)\n"
                 f"• Барои ҳар пуркунӣ рамзи махсуси <b>Ордер</b> дода мешавад.",
                 BACK_ONLY_INLINE_KEYBOARD,
             )
@@ -963,11 +1022,11 @@ def webhook():
             edit_message(
                 chat_id,
                 cq_msg_id,
-                "❤️ <b>Хизмати лайки Free Fire</b>\n"
-                "• Дар 24 соат барои ҳар ID танҳо 1 бор зада мешавад\n"
-                "• UID-ро бодиққат ворид кунед\n"
-                "• Барои хатои UID масъулият ба дӯши корбар аст\n\n"
-                "Бастаи дилхоҳро интихоб кунед:",
+                "🔥 <b>Лайки расмии Free Fire</b>\n"
+                "⚡ <b>Якбора (200 лайк):</b> дар 10 сония ба профил меравад\n"
+                "🔄 <b>Авто-лайк (400–20000):</b> ҳар рӯз соати муайян 200 лайк худкор меравад!\n"
+                "⚠️ Барои ҳар UID дар 24 соат 1 бор зада мешавад.\n\n"
+                "👇 Бастаи дилхоҳро интихоб кунед:",
                 LIKE_MENU_INLINE_KEYBOARD,
             )
             return "ok", 200
@@ -1012,6 +1071,8 @@ def webhook():
             orders_cnt = int(user.get("orders_count", 0))
             rem = get_user_remaining_limit(user)
             tot = int(user.get("limit_total", 0))
+            ref_cnt = int(user.get("referrals_count", 0))
+            ref_earn = float(user.get("referral_earned", 0.0))
             all_jobs = state.get("auto_like_jobs", []) if isinstance(state.get("auto_like_jobs"), list) else []
             user_jobs = [
                 j for j in all_jobs
@@ -1043,20 +1104,47 @@ def webhook():
                 f"• ID: <code>{tg_user_id}</code>\n"
                 f"• Баланс: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
                 f"• Лимит: <b>{rem}</b> / {tot}\n"
-                f"• Фармоишҳои иҷрошуда: <b>{orders_cnt}</b>"
+                f"• Фармоишҳои иҷрошуда: <b>{orders_cnt}</b>\n"
+                f"• Дӯстони даъватшуда: <b>{ref_cnt}</b> (даромад: <b>{ref_earn:.2f} с.</b>)"
                 f"{auto_section}",
                 MAIN_INLINE_KEYBOARD,
             )
             return "ok", 200
 
         if data == "menu_referral":
+            bot_uname = get_bot_username(state)
+            ref_cnt = int(user.get("referrals_count", 0))
+            ref_earn = float(user.get("referral_earned", 0.0))
+            pct = int(round(REFERRAL_TOPUP_PERCENT * 100))
+
+            if bot_uname:
+                ref_link = f"https://t.me/{bot_uname}?start={tg_user_id}"
+                share_text = f"🔥 Дар {BOT_BRAND} лайки фаврии Free Fire гир! Бо ин линк даро: {ref_link}"
+                from urllib.parse import quote
+                share_url = f"https://t.me/share/url?url={quote(ref_link)}&text={quote(share_text)}"
+                ref_kb = {
+                    "inline_keyboard": [
+                        [{"text": "📤 Фиристодан ба дӯстон", "url": share_url}],
+                        [{"text": "⬅️ Бозгашт", "callback_data": "back_main"}],
+                    ]
+                }
+                link_block = f"🔗 <b>Линки шахсии шумо (барои копия пахш кунед):</b>\n<code>{ref_link}</code>"
+            else:
+                ref_kb = BACK_ONLY_INLINE_KEYBOARD
+                link_block = f"🆔 Рамзи даъвати шумо: <code>/start {tg_user_id}</code>"
+
             edit_message(
                 chat_id,
                 cq_msg_id,
-                f"👥 <b>Барномаи рефералӣ</b>\n"
-                f"🆔 ID-и шумо: <code>{tg_user_id}</code>\n"
-                f"Бо дӯстон мубодила кунед ва аз хизматҳои <b>{BOT_BRAND}</b> истифода баред.",
-                BACK_ONLY_INLINE_KEYBOARD,
+                f"👥 <b>Барномаи рефералии {BOT_BRAND}</b>\n\n"
+                f"🎁 Дӯстони худро ба бот даъват кунед ва мукофот гиред:\n"
+                f"• Барои ҳар дӯсти нав: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ба баланс!\n"
+                f"• Аз ҳар пуркунии баланси дӯстатон: <b>+{pct}%</b> бонус!\n\n"
+                f"📊 <b>Омори шумо:</b>\n"
+                f"• Даъватшудагон: <b>{ref_cnt}</b> нафар\n"
+                f"• Даромади умумӣ: <b>{ref_earn:.2f} с.</b>\n\n"
+                f"{link_block}",
+                ref_kb,
             )
             return "ok", 200
 
@@ -1081,7 +1169,10 @@ def webhook():
                     target_u["pending_topup"] = 0.0
                     if target_u.get("step") == "waiting_topup_receipt":
                         target_u["step"] = None
+
+                    ref_id_str, ref_bonus = apply_referral_topup_bonus(state, target_uid_str, amt_val)
                     save_state(state)
+
                     new_r = get_user_remaining_limit(target_u)
                     new_t = int(target_u.get("limit_total", 0))
                     edit_message(
@@ -1098,6 +1189,13 @@ def webhook():
                         f"📊 Лимити боқимондаи шумо: <b>{new_r}</b> / {new_t}",
                         MAIN_INLINE_KEYBOARD,
                     )
+                    if ref_id_str and ref_bonus > 0:
+                        send_message(
+                            int(ref_id_str),
+                            f"🎁 <b>Бонуси рефералӣ!</b>\n"
+                            f"Дӯсти шумо (<code>{target_uid_str}</code>) балансашро пур кард ва ба шумо <b>+{ref_bonus:.2f} с.</b> гузашт!",
+                            MAIN_INLINE_KEYBOARD,
+                        )
             return "ok", 200
 
         if data.startswith("reject_topup_"):
@@ -1141,6 +1239,7 @@ def webhook():
     has_media = bool(message.get("photo") or message.get("document"))
 
     state = load_state()
+    is_new_user = str(tg_user_id) not in state.get("users", {})
     user = get_user(state, tg_user_id)
     save_state(state)
 
@@ -1242,6 +1341,8 @@ def webhook():
         target_user["pending_topup"] = 0.0
         if target_user.get("step") == "waiting_topup_receipt":
             target_user["step"] = None
+
+        ref_id_str, ref_bonus = apply_referral_topup_bonus(state, target_uid, amount)
         save_state(state)
 
         new_rem = get_user_remaining_limit(target_user)
@@ -1262,6 +1363,13 @@ def webhook():
             f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_tot}",
             MAIN_INLINE_KEYBOARD,
         )
+        if ref_id_str and ref_bonus > 0:
+            send_message(
+                int(ref_id_str),
+                f"🎁 <b>Бонуси рефералӣ!</b>\n"
+                f"Дӯсти шумо (<code>{target_uid}</code>) балансашро пур кард ва ба шумо <b>+{ref_bonus:.2f} с.</b> гузашт!",
+                MAIN_INLINE_KEYBOARD,
+            )
         return "ok", 200
 
     if text.startswith("/reply"):
@@ -1292,9 +1400,47 @@ def webhook():
         )
         return "ok", 200
 
-    if text == "/start":
+    if text == "/start" or text.startswith("/start "):
+        ref_param = ""
+        parts = text.split(maxsplit=1)
+        if len(parts) == 2:
+            ref_param = parts[1].strip()
+            if ref_param.startswith("ref_"):
+                ref_param = ref_param[4:]
+
         user["step"] = None
-        save_state(state)
+
+        # Агар корбари нав бо линки рефералӣ омада бошад ва то ҳол даъваткунанда сабт нашуда бошад
+        if (
+            is_new_user
+            and not user.get("referred_by")
+            and ref_param.isdigit()
+            and ref_param != str(tg_user_id)
+            and ref_param in state.get("users", {})
+        ):
+            user["referred_by"] = ref_param
+            inviter = get_user(state, int(ref_param))
+            inviter["referrals_count"] = int(inviter.get("referrals_count", 0)) + 1
+            if REFERRAL_BONUS_SOMONI > 0:
+                inviter["balance"] = round(float(inviter.get("balance", 0.0)) + REFERRAL_BONUS_SOMONI, 2)
+                inviter["referral_earned"] = round(float(inviter.get("referral_earned", 0.0)) + REFERRAL_BONUS_SOMONI, 2)
+                add_inv_lim = calc_limit_from_amount(REFERRAL_BONUS_SOMONI)
+                if add_inv_lim > 0:
+                    inviter["limit_total"] = int(inviter.get("limit_total", 0)) + add_inv_lim
+            save_state(state)
+
+            if REFERRAL_BONUS_SOMONI > 0:
+                send_message(
+                    int(ref_param),
+                    f"🎉 <b>Дӯсти нав бо линки шумо ворид шуд!</b>\n"
+                    f"👤 Корбар: <b>{first_name}</b> (<code>{tg_user_id}</code>)\n"
+                    f"💰 Мукофоти шумо: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b>\n"
+                    f"👥 Ҳамагӣ даъватшудагон: <b>{inviter['referrals_count']}</b>",
+                    MAIN_INLINE_KEYBOARD,
+                )
+        else:
+            save_state(state)
+
         clear_bottom_keyboard(chat_id)
         send_message(
             chat_id,

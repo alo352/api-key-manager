@@ -31,6 +31,11 @@ REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 # Нархи 200 лайк = 2.00 сомонӣ (аз 10.00 с. пас аз хариди 200 лайк 8.00 с. мемонад)
 PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
 PRICE_PER_100_LIKES = PRICE_PER_200_LIKES / 2.0
+# Тахфиф: аз 800 то 19999 лайк = 13% (0.13); аз 20000 то 40000 лайк = 35% (0.35)
+DISCOUNT_MIN_LIKES = int(os.environ.get("DISCOUNT_MIN_LIKES", "800"))
+DISCOUNT_PERCENT = float(os.environ.get("DISCOUNT_PERCENT", "0.13"))
+HIGH_DISCOUNT_MIN_LIKES = int(os.environ.get("HIGH_DISCOUNT_MIN_LIKES", "20000"))
+HIGH_DISCOUNT_PERCENT = float(os.environ.get("HIGH_DISCOUNT_PERCENT", "0.35"))
 
 INITIAL_USER_BALANCE = float(os.environ.get("INITIAL_USER_BALANCE", "0.0"))
 INITIAL_USER_LIMIT = int(os.environ.get("INITIAL_USER_LIMIT", "0"))
@@ -45,13 +50,23 @@ LIKE_PACKAGES = [
     2000,
     3000,
     5000,
+    6600,
     10000,
+    13400,
     20000,
+    24000,
+    30000,
+    40000,
 ]
 
 
 def calc_package_price(likes: int) -> float:
-    return round((likes / 200.0) * PRICE_PER_200_LIKES, 2)
+    base_price = (int(likes) / 200.0) * PRICE_PER_200_LIKES
+    if int(likes) >= HIGH_DISCOUNT_MIN_LIKES and HIGH_DISCOUNT_PERCENT > 0:
+        return round(base_price * (1.0 - HIGH_DISCOUNT_PERCENT), 2)
+    if int(likes) >= DISCOUNT_MIN_LIKES and DISCOUNT_PERCENT > 0:
+        return round(base_price * (1.0 - DISCOUNT_PERCENT), 2)
+    return round(base_price, 2)
 
 
 def calc_package_reqs(likes: int) -> int:
@@ -100,7 +115,7 @@ DEFAULT_RULES_TEXT = (
     "📜 <b>Қоидаҳо ва шартҳои истифодаи {brand}:</b>\n\n"
     "1. <b>Маҳдудияти 24 соат:</b> Барои ҳар як ID-и Free Fire танҳо дар <b>24 соат як бор</b> лайк зада мешавад.\n"
     "2. <b>Санҷиши ID:</b> ID-и Free Fire-ро бодиққат ворид кунед; масъулияти хато бар дӯши корбар аст.\n"
-    "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (2.00 с.)</b> то <b>20000 лайк (200.00 с.)</b> пешниҳод мешаванд.\n"
+    "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (2.00 с.)</b> то <b>40000 лайк (260.00 с. бо 35% тахфиф аз 20000 лайк; аз 800 лайк 13% тахфиф)</b> пешниҳод мешаванд.\n"
     "4. <b>Пуркунии баланс ва лимит:</b> Ҳангоми пуркунии баланс ба таври худкор мувофиқи маблағ лимит низ илова мешавад.\n"
     "5. <b>Баргашти маблағ:</b> Маблағ барои фармоишҳои бомуваффақият иҷрошуда баргардонида намешавад.\n"
     "6. <b>Амният ва одоб:</b> Спам, дархостҳои пайдарпай ё кӯшиши сӯиистифода боиси баста шудани дастрасӣ мегардад."

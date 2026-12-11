@@ -111,6 +111,7 @@ REMOVE_KEYBOARD = {
     "remove_keyboard": True,
 }
 
+
 def build_main_keyboard() -> dict:
     clean_url = ADMIN_CHAT_URL.lstrip("@")
     if clean_url and not clean_url.startswith(("http://", "https://")):
@@ -120,10 +121,6 @@ def build_main_keyboard() -> dict:
         "inline_keyboard": [
             [
                 {"text": "❤️ Лайки FF", "callback_data": "menu_ff_likes"},
-                {"text": "⭐ Stars", "callback_data": "menu_stars"},
-            ],
-            [
-                {"text": "💎 Premium", "callback_data": "menu_premium"},
                 {"text": "💰 Пур кардан", "callback_data": "menu_topup"},
             ],
             [
@@ -519,7 +516,6 @@ def main_menu_text(first_name: str, tg_user_id: int) -> str:
         f"Салом, <b>{clean_name}</b>! Хуш омадед.\n"
         f"🆔 ID: <code>{tg_user_id}</code>\n\n"
         f"• ❤️ Лайки фаврии Free Fire\n"
-        f"• ⭐ Telegram Stars ва 💎 Premium\n"
         f"• 💳 Пардохти қулай ва ҳисоби дақиқ\n\n"
         f"Бахши дилхоҳро интихоб кунед:"
     )
@@ -1050,28 +1046,6 @@ def webhook():
                 f"• Фармоишҳои иҷрошуда: <b>{orders_cnt}</b>"
                 f"{auto_section}",
                 MAIN_INLINE_KEYBOARD,
-            )
-            return "ok", 200
-
-        if data == "menu_stars":
-            edit_message(
-                chat_id,
-                cq_msg_id,
-                f"⭐ <b>Telegram Stars</b>\n"
-                f"Бахши Telegram Stars дар <b>{BOT_BRAND}</b> омода аст.\n"
-                f"Барои харид ё дақиқ кардани нарх ба <b>🆘 Админ</b> муроҷиат кунед.",
-                BACK_ONLY_INLINE_KEYBOARD,
-            )
-            return "ok", 200
-
-        if data == "menu_premium":
-            edit_message(
-                chat_id,
-                cq_msg_id,
-                f"💎 <b>Telegram Premium</b>\n"
-                f"Бахши Telegram Premium дар <b>{BOT_BRAND}</b> омода аст.\n"
-                f"Барои фаъолсозӣ ё дақиқ кардани мӯҳлат ба <b>🆘 Админ</b> муроҷиат кунед.",
-                BACK_ONLY_INLINE_KEYBOARD,
             )
             return "ok", 200
 

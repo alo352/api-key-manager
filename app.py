@@ -24,7 +24,7 @@ MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 
 # Бонуси рефералӣ (бо сомонӣ) барои ҳар дӯсти нави воридшуда (0.50 с. = 50 дирам; метавонед дар Vercel иваз кунед)
-REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.50"))
+REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.33"))
 # Фоизи мукофот аз пуркунии баланси дӯст (масалан 10% = 0.10)
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 
@@ -665,6 +665,32 @@ def execute_like_order(
         )
         return
 
+    def _render_progress_bar(pct: int) -> str:
+        clamped = max(1, min(100, int(pct)))
+        filled = max(1, min(10, round(clamped / 10)))
+        return "▓" * filled + "░" * (10 - filled)
+
+    def _update_progress(msg_id: int | None, pct: int, stage_text: str) -> int | None:
+        bar = _render_progress_bar(pct)
+        body = (
+            f"⏳ <b>Ирсоли лайк ба Free Fire...</b>\n"
+            f"🆔 UID: <code>{ff_uid}</code>\n"
+            f"📊 Пешравӣ: <b>{pct}%</b>\n"
+            f"<code>[{bar}]</code>\n"
+            f"🔄 {stage_text}"
+        )
+        if msg_id:
+            edit_message(chat_id, msg_id, body, {"inline_keyboard": []})
+            return msg_id
+        sent_res = send_message(chat_id, body, {"inline_keyboard": []})
+        if isinstance(sent_res, dict) and sent_res.get("ok"):
+            return sent_res.get("result", {}).get("message_id")
+        return None
+
+    progress_msg_id = _update_progress(None, 1, "Омодасозии дархости 1-ум (100 лайк)...")
+    time.sleep(2.0)
+    progress_msg_id = _update_progress(progress_msg_id, 25, "Пайвастшавӣ ба сервер ва фиристодани дархости 1-ум...")
+
     success_reqs = 0
     total_likes_given = 0
     first_before: int | None = None
@@ -673,10 +699,22 @@ def execute_like_order(
     player_region = "RU"
     last_error = ""
 
-    # Барои ҳар рӯз (ҳам якбораи 200 лайк ва ҳам рӯзи 1-уми авто-лайк) 2 дархост (2 x 100 = 200 лайк) мефиристем
-    reqs_to_send_now = 2 if is_autolike_package(likes) else needed_reqs
+    # Маҷбур кардани ирсоли 2 дархост пайиҳам бо фосилаи амн (барои 200 лайк якбора ё рӯзи 1-уми авто-лайк)
+    reqs_to_send_now = 2 if is_autolike_package(likes) else max(2, needed_reqs)
 
-    for _ in range(reqs_to_send_now):
+    for req_idx in range(reqs_to_send_now):
+        if req_idx > 0:
+            progress_msg_id = _update_progress(
+                progress_msg_id,
+                55,
+                "Дархости 1-ум рафт! Интизорӣ пеш аз дархости 2-юм (2.5 с.)...",
+            )
+            time.sleep(2.5)
+            progress_msg_id = _update_progress(
+                progress_msg_id,
+                80,
+                "Фиристодани дархости 2-юм (100 лайки дигар)...",
+            )
         api_res = call_master_api(ff_uid)
         if isinstance(api_res, dict) and "error" not in api_res:
             b_val = _extract_likes_before(api_res)
@@ -696,13 +734,15 @@ def execute_like_order(
             if s_val > 0:
                 success_reqs += 1
                 total_likes_given += s_val
-            else:
-                if success_reqs == 0:
-                    uid_cds[str(ff_uid)] = now_ts
-                    last_error = str(api_res.get("message") or "Барои ин UID дар 24 соат аллакай лайк зада шудааст (0 лайк илова шуд)")
-                break
+            elif success_reqs == 0 and req_idx == reqs_to_send_now - 1:
+                uid_cds[str(ff_uid)] = now_ts
+                last_error = str(api_res.get("message") or "Барои ин UID дар 24 соат аллакай лайк зада шудааст (0 лайк илова шуд)")
         else:
             last_error = str(api_res.get("error") if isinstance(api_res, dict) else "Сервер ҷавоб надод")
+
+    progress_msg_id = _update_progress(progress_msg_id, 100, "Анҷом ёфт! Натиҷа омода шуд.")
+    if progress_msg_id:
+        delete_message(chat_id, progress_msg_id)
 
     if success_reqs > 0 and total_likes_given > 0:
         uid_cds[str(ff_uid)] = now_ts
@@ -762,9 +802,10 @@ def execute_like_order(
                 MAIN_INLINE_KEYBOARD,
             )
         else:
-            user["limit_used"] = int(user.get("limit_used", 0)) + success_reqs
+            charged_reqs = min(needed_reqs, max(success_reqs, reqs_to_send_now))
+            user["limit_used"] = int(user.get("limit_used", 0)) + charged_reqs
             state["reseller_used"] = int(state.get("reseller_used", 0)) + success_reqs
-            actual_price = round((price / needed_reqs) * success_reqs, 2)
+            actual_price = price
             user["balance"] = round(max(0.0, balance - actual_price), 2)
             save_state(state)
 

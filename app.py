@@ -24,7 +24,7 @@ MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 
 # Бонуси рефералӣ (бо сомонӣ) барои ҳар дӯсти нави воридшуда (0.50 с. = 50 дирам; метавонед дар Vercel иваз кунед)
-REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.33"))
+REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.50"))
 # Фоизи мукофот аз пуркунии баланси дӯст (масалан 10% = 0.10)
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 
@@ -70,8 +70,8 @@ def calc_package_price(likes: int) -> float:
 
 
 def calc_package_reqs(likes: int) -> int:
-    # Ҳар 200 лайк = 1 дархост/лимит (масалан, 400 лайк = 2 лимит, 20000 лайк = 100 лимит)
-    return max(1, int(math.ceil(int(likes) / 200.0)))
+    # 1 дархост (API call) = 100 лайк, бинобар ин барои 200 лайк = 2 дархост (2 лимит) лозим аст
+    return max(1, int(math.ceil(int(likes) / 100.0)))
 
 
 def calc_limit_from_amount(amount: float) -> int:
@@ -673,7 +673,10 @@ def execute_like_order(
     player_region = "RU"
     last_error = ""
 
-    for _ in range(needed_reqs):
+    # Барои ҳар рӯз (ҳам якбораи 200 лайк ва ҳам рӯзи 1-уми авто-лайк) 2 дархост (2 x 100 = 200 лайк) мефиристем
+    reqs_to_send_now = 2 if is_autolike_package(likes) else needed_reqs
+
+    for _ in range(reqs_to_send_now):
         api_res = call_master_api(ff_uid)
         if isinstance(api_res, dict) and "error" not in api_res:
             b_val = _extract_likes_before(api_res)
@@ -694,8 +697,9 @@ def execute_like_order(
                 success_reqs += 1
                 total_likes_given += s_val
             else:
-                uid_cds[str(ff_uid)] = now_ts
-                last_error = str(api_res.get("message") or "Барои ин UID дар 24 соат аллакай лайк зада шудааст (0 лайк илова шуд)")
+                if success_reqs == 0:
+                    uid_cds[str(ff_uid)] = now_ts
+                    last_error = str(api_res.get("message") or "Барои ин UID дар 24 соат аллакай лайк зада шудааст (0 лайк илова шуд)")
                 break
         else:
             last_error = str(api_res.get("error") if isinstance(api_res, dict) else "Сервер ҷавоб надод")
@@ -711,7 +715,7 @@ def execute_like_order(
             total_days = calc_autolike_days(likes)
             rem_days = max(0, total_days - 1)
             user["limit_used"] = int(user.get("limit_used", 0)) + needed_reqs
-            state["reseller_used"] = int(state.get("reseller_used", 0)) + 1
+            state["reseller_used"] = int(state.get("reseller_used", 0)) + success_reqs
             user["balance"] = round(max(0.0, balance - price), 2)
 
             if rem_days > 0:
@@ -901,52 +905,73 @@ def cron_autolike():
         pkg_likes = int(job.get("package_likes", 0))
         sched_time = str(job.get("schedule_time") or datetime.datetime.fromtimestamp(now_ts).strftime("%H:%M"))
 
-        api_res = call_master_api(ff_uid)
-        if isinstance(api_res, dict) and "error" not in api_res:
-            b_val = _extract_likes_before(api_res)
-            a_val = _extract_likes_after(api_res)
-            s_val = _extract_likes_sent(api_res, b_val, a_val)
-            nick_val = _extract_player_nickname(api_res) or str(job.get("nickname", ""))
-            reg_val = _extract_player_region(api_res)
+        daily_reqs = max(1, int(math.ceil(int(job.get("daily_likes", 200)) / 100.0)))
+        day_success_reqs = 0
+        day_likes_sent = 0
+        b_val = None
+        a_val = None
+        nick_val = str(job.get("nickname", ""))
+        reg_val = str(job.get("region", "RU"))
+        had_api_error = False
 
-            if s_val > 0:
-                uid_cds[ff_uid] = now_ts
-                state["reseller_used"] = int(state.get("reseller_used", 0)) + 1
-                rem_days -= 1
-                processed += 1
-
-                name_line = f"👤 Ном: <b>{nick_val}</b>\n" if nick_val else ""
-                before_line = f"📉 Пеш аз лайк буд: <b>{b_val}</b>\n" if b_val is not None else ""
-                after_line = f"📈 Баъд аз лайк шуд: <b>{a_val}</b>\n" if a_val is not None else ""
-
-                if rem_days > 0:
-                    status_line = f"🔄 Ин ID ҳар рӯз соати <b>{sched_time}</b> худкор <b>200 лайк</b> мегирад (боқӣ монд: <b>{rem_days}</b> рӯз).\n"
+        for _ in range(daily_reqs):
+            api_res = call_master_api(ff_uid)
+            if isinstance(api_res, dict) and "error" not in api_res:
+                cur_b = _extract_likes_before(api_res)
+                cur_a = _extract_likes_after(api_res)
+                cur_s = _extract_likes_sent(api_res, cur_b, cur_a)
+                nick_val = _extract_player_nickname(api_res) or nick_val
+                reg_val = _extract_player_region(api_res)
+                if b_val is None and cur_b is not None:
+                    b_val = cur_b
+                if cur_a is not None:
+                    a_val = cur_a
+                if cur_s > 0:
+                    day_success_reqs += 1
+                    day_likes_sent += cur_s
                 else:
-                    status_line = f"🏁 <b>Бастаи {pkg_likes} лайки авто-лайк ба пуррагӣ тамом шуд!</b>\n"
-
-                send_message(
-                    c_id,
-                    f"🔄 <b>Авто-лайки ҳаррӯза иҷро шуд!</b>\n"
-                    f"🆔 UID: <code>{ff_uid}</code>\n"
-                    f"{name_line}"
-                    f"🌍 Регион: <b>{reg_val}</b>\n"
-                    f"{before_line}"
-                    f"{after_line}"
-                    f"❤️ Аз бот рафт: <b>+{s_val}</b> лайк\n"
-                    f"{status_line}",
-                    MAIN_INLINE_KEYBOARD,
-                )
-
-                if rem_days > 0:
-                    job["remaining_days"] = rem_days
-                    job["next_run_ts"] = now_ts + 24 * 3600
-                    job["nickname"] = nick_val
-                    kept_jobs.append(job)
+                    break
             else:
+                had_api_error = True
+
+        if day_success_reqs > 0 and day_likes_sent > 0:
+            uid_cds[ff_uid] = now_ts
+            state["reseller_used"] = int(state.get("reseller_used", 0)) + day_success_reqs
+            rem_days -= 1
+            processed += 1
+
+            name_line = f"👤 Ном: <b>{nick_val}</b>\n" if nick_val else ""
+            before_line = f"📉 Пеш аз лайк буд: <b>{b_val}</b>\n" if b_val is not None else ""
+            after_line = f"📈 Баъд аз лайк шуд: <b>{a_val}</b>\n" if a_val is not None else ""
+
+            if rem_days > 0:
+                status_line = f"🔄 Ин ID ҳар рӯз соати <b>{sched_time}</b> худкор <b>200 лайк</b> мегирад (боқӣ монд: <b>{rem_days}</b> рӯз).\n"
+            else:
+                status_line = f"🏁 <b>Бастаи {pkg_likes} лайки авто-лайк ба пуррагӣ тамом шуд!</b>\n"
+
+            send_message(
+                c_id,
+                f"🔄 <b>Авто-лайки ҳаррӯза иҷро шуд!</b>\n"
+                f"🆔 UID: <code>{ff_uid}</code>\n"
+                f"{name_line}"
+                f"🌍 Регион: <b>{reg_val}</b>\n"
+                f"{before_line}"
+                f"{after_line}"
+                f"❤️ Аз бот рафт: <b>+{day_likes_sent}</b> лайк\n"
+                f"{status_line}",
+                MAIN_INLINE_KEYBOARD,
+            )
+
+            if rem_days > 0:
+                job["remaining_days"] = rem_days
                 job["next_run_ts"] = now_ts + 24 * 3600
+                job["nickname"] = nick_val
                 kept_jobs.append(job)
-        else:
+        elif had_api_error:
             job["next_run_ts"] = now_ts + 2 * 3600
+            kept_jobs.append(job)
+        else:
+            job["next_run_ts"] = now_ts + 24 * 3600
             kept_jobs.append(job)
 
     state["auto_like_jobs"] = kept_jobs
@@ -1603,7 +1628,7 @@ def webhook():
         ff_uid = text
         likes = int(user.get("pending_likes", 200))
         price = float(user.get("pending_price", calc_package_price(200)))
-        needed_reqs = int(user.get("pending_reqs", calc_package_reqs(200)))
+        needed_reqs = calc_package_reqs(likes)
 
         execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs)
         return "ok", 200

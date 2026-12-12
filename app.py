@@ -516,12 +516,62 @@ def delete_message(chat_id: int, message_id: int) -> None:
         pass
 
 
+INTRO_ANIM_SECONDS = max(0.0, min(5.0, float(os.environ.get("INTRO_ANIM_SECONDS", "3.6"))))
+INTRO_ANIM_BRAND = os.environ.get("INTRO_ANIM_BRAND", "PARNETKA LIKE").strip() or "PARNETKA LIKE"
+
+
 def clear_bottom_keyboard(chat_id: int) -> None:
-    res = send_message(chat_id, "⌨️", REMOVE_KEYBOARD)
-    if isinstance(res, dict) and res.get("ok"):
-        msg_id = res.get("result", {}).get("message_id")
-        if msg_id:
-            delete_message(chat_id, msg_id)
+    if not TG_API:
+        return
+    try:
+        resp = requests.post(
+            f"{TG_API}/sendMessage",
+            json={
+                "chat_id": chat_id,
+                "text": "\u2060",
+                "reply_markup": REMOVE_KEYBOARD,
+            },
+            timeout=8,
+        )
+        data = resp.json()
+        if isinstance(data, dict) and data.get("ok"):
+            msg_id = data.get("result", {}).get("message_id")
+            if msg_id:
+                delete_message(chat_id, msg_id)
+    except Exception:
+        pass
+
+
+def play_start_animation(chat_id: int) -> None:
+    if INTRO_ANIM_SECONDS <= 0 or not TG_API:
+        return
+    frames = [
+        (
+            f"🖥️ <code>[ROOT@PARNETKA_LIKE:~]# init --scan</code>\n"
+            f"🟢 <code>01010000 01000001 01010010 01001110 01000101 01010100 01001011 01000001</code>\n"
+            f"⚡ <b>{INTRO_ANIM_BRAND}</b> <code>[■□□□□□□□□□] 15%</code>"
+        ),
+        (
+            f"💻 <code>[ROOT@PARNETKA_LIKE:~]# bypass_delay --turbo</code>\n"
+            f"🟢 <code>&gt;&gt; 1337_NODE: CONNECTED // FF_GATEWAY: ONLINE</code>\n"
+            f"🔥 <b>{INTRO_ANIM_BRAND}</b> <code>[■■■■■■□□□□] 65%</code>"
+        ),
+        (
+            f"🕶️ <code>[ROOT@PARNETKA_LIKE:~]# access --granted</code>\n"
+            f"🟢 <code>&gt;&gt; SYSTEM READY: {INTRO_ANIM_BRAND}</code>\n"
+            f"⚡💎 <b>{INTRO_ANIM_BRAND}</b> <code>[■■■■■■■■■■] 100%</code>"
+        ),
+    ]
+    step_delay = INTRO_ANIM_SECONDS / len(frames)
+    sent = send_message(chat_id, frames[0], {"inline_keyboard": []})
+    msg_id = sent.get("result", {}).get("message_id") if isinstance(sent, dict) and sent.get("ok") else None
+    if not msg_id:
+        return
+    for idx in range(1, len(frames)):
+        time.sleep(step_delay)
+        edit_message(chat_id, msg_id, frames[idx], {"inline_keyboard": []})
+    time.sleep(step_delay)
+    delete_message(chat_id, msg_id)
 
 
 def answer_callback(callback_query_id: str, text: str | None = None) -> None:
@@ -1834,6 +1884,7 @@ def webhook():
             save_state(state)
 
         clear_bottom_keyboard(chat_id)
+        play_start_animation(chat_id)
         send_message(
             chat_id,
             LANGUAGE_SELECT_TEXT,

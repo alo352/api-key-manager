@@ -516,8 +516,9 @@ def delete_message(chat_id: int, message_id: int) -> None:
         pass
 
 
-INTRO_ANIM_SECONDS = max(0.0, min(5.0, float(os.environ.get("INTRO_ANIM_SECONDS", "3.6"))))
-INTRO_ANIM_BRAND = os.environ.get("INTRO_ANIM_BRAND", "PARNETKA LIKE").strip() or "PARNETKA LIKE"
+INTRO_ANIM_SECONDS = max(0.0, min(5.0, float(os.environ.get("INTRO_ANIM_SECONDS", "4.0"))))
+INTRO_ANIM_BRAND = os.environ.get("INTRO_ANIM_BRAND", "PARNETKA LIKES").strip() or "PARNETKA LIKES"
+INTRO_ANIMATION_URL = os.environ.get("INTRO_ANIMATION_URL", "").strip()
 
 
 def clear_bottom_keyboard(chat_id: int) -> None:
@@ -545,21 +546,51 @@ def clear_bottom_keyboard(chat_id: int) -> None:
 def play_start_animation(chat_id: int) -> None:
     if INTRO_ANIM_SECONDS <= 0 or not TG_API:
         return
+
+    if INTRO_ANIMATION_URL:
+        try:
+            resp = requests.post(
+                f"{TG_API}/sendAnimation",
+                json={
+                    "chat_id": chat_id,
+                    "animation": INTRO_ANIMATION_URL,
+                    "caption": f"💀 <b>{INTRO_ANIM_BRAND.upper()}</b> 💀",
+                    "parse_mode": "HTML",
+                    "reply_markup": {"inline_keyboard": []},
+                },
+                timeout=12,
+            )
+            data = resp.json()
+            msg_id = data.get("result", {}).get("message_id") if isinstance(data, dict) and data.get("ok") else None
+            time.sleep(INTRO_ANIM_SECONDS)
+            if msg_id:
+                delete_message(chat_id, msg_id)
+            return
+        except Exception:
+            pass
+
+    brand_upper = INTRO_ANIM_BRAND.upper()
     frames = [
         (
-            f"🖥️ <code>[ROOT@PARNETKA_LIKE:~]# init --scan</code>\n"
-            f"🟢 <code>01010000 01000001 01010010 01001110 01000101 01010100 01001011 01000001</code>\n"
-            f"⚡ <b>{INTRO_ANIM_BRAND}</b> <code>[■□□□□□□□□□] 15%</code>"
+            f"☠️🩸 <b>WARNING // SYSTEM BREACH</b> 🩸☠️\n"
+            f"<code>▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</code>\n"
+            f"💀 <b>【 {brand_upper} 】</b> 💀\n"
+            f"<code>▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</code>\n"
+            f"<code>[!] SIGNAL DETECTED... 15%</code>"
         ),
         (
-            f"💻 <code>[ROOT@PARNETKA_LIKE:~]# bypass_delay --turbo</code>\n"
-            f"🟢 <code>&gt;&gt; 1337_NODE: CONNECTED // FF_GATEWAY: ONLINE</code>\n"
-            f"🔥 <b>{INTRO_ANIM_BRAND}</b> <code>[■■■■■■□□□□] 65%</code>"
+            f"🩸🔪 <b>DARK KERNEL INJECTION</b> 🔪🩸\n"
+            f"<code>██████████████████████████</code>\n"
+            f"💀🔥 <b>【 ━━━ {brand_upper} ━━━ 】</b> 🔥💀\n"
+            f"<code>██████████████████████████</code>\n"
+            f"<code>[!] OVERRIDE LOCKS... 60%</code>"
         ),
         (
-            f"🕶️ <code>[ROOT@PARNETKA_LIKE:~]# access --granted</code>\n"
-            f"🟢 <code>&gt;&gt; SYSTEM READY: {INTRO_ANIM_BRAND}</code>\n"
-            f"⚡💎 <b>{INTRO_ANIM_BRAND}</b> <code>[■■■■■■■■■■] 100%</code>"
+            f"☠️⚡ <b>SHADOW PROTOCOL ACTIVE</b> ⚡☠️\n"
+            f"<code>▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓</code>\n"
+            f"💀⚡ <b>【 ★ {brand_upper} ★ 】</b> ⚡💀\n"
+            f"<code>▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓</code>\n"
+            f"<code>[✓] TARGET UNLOCKED... 100%</code>"
         ),
     ]
     step_delay = INTRO_ANIM_SECONDS / len(frames)
@@ -2064,4 +2095,4 @@ def webhook():
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
+    app.run(host="0.0.0.0", port=5000)r

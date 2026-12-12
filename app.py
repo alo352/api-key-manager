@@ -21,7 +21,7 @@ MASTER_API_URL = os.environ.get("MASTER_API_URL", LIKE_SERVER_URL).strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
-REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.50"))
+REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.33"))
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 
 PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))

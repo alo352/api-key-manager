@@ -14,6 +14,13 @@ BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 TG_API = f"https://api.telegram.org/bot{BOT_TOKEN}" if BOT_TOKEN else ""
 BOT_BRAND = os.environ.get("BOT_BRAND", "FF LIKES SHOP").strip()
 BOT_USERNAME = os.environ.get("BOT_USERNAME", "").strip().lstrip("@")
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+
+RESELLER_API_ENABLED = os.environ.get("RESELLER_API_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
+RESELLER_ALLOWED_IPS = {
+    ip.strip() for ip in os.environ.get("RESELLER_ALLOWED_IPS", "").split(",") if ip.strip()
+}
+RESELLER_RATE_LIMIT_PER_MIN = max(1, int(os.environ.get("RESELLER_RATE_LIMIT_PER_MIN", "10")))
 
 LIKE_SERVER_URL = os.environ.get("LIKE_SERVER_URL", "").strip()
 LIKE_API_KEY = os.environ.get("LIKE_API_KEY", "").strip()
@@ -327,6 +334,7 @@ def _normalize_state(data: dict | None) -> dict:
         "api_clients": data.get("api_clients", {}) if isinstance(data.get("api_clients"), dict) else {},
         "uid_like_cooldowns": norm_cd,
         "auto_like_jobs": norm_jobs,
+        "api_rate_log": data.get("api_rate_log", {}) if isinstance(data.get("api_rate_log"), dict) else {},
     }
 
 
@@ -1066,8 +1074,22 @@ def home():
     return f"{BOT_BRAND} webhook is active."
 
 
+def _get_client_ip() -> str:
+    xff = (request.headers.get("X-Forwarded-For") or "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    return (request.remote_addr or "").strip()
+
+
 @app.route("/reseller-api", methods=["GET", "POST"])
 def reseller_api():
+    if not RESELLER_API_ENABLED:
+        return jsonify({"status": "error", "error": "Reseller API is disabled"}), 403
+
+    caller_ip = _get_client_ip()
+    if RESELLER_ALLOWED_IPS and caller_ip not in RESELLER_ALLOWED_IPS:
+        return jsonify({"status": "error", "error": "IP not allowed"}), 403
+
     client_key = (request.values.get("key") or "").strip()
     ff_uid = (request.values.get("uid") or "").strip()
 
@@ -1078,10 +1100,20 @@ def reseller_api():
         return jsonify({"status": "error", "error": "UID must be a numeric string"}), 400
 
     state = load_state()
+    now_ts = time.time()
+    rate_log = state.setdefault("api_rate_log", {})
+    rate_key = f"{client_key}:{caller_ip or 'unknown'}"
+    raw_hits = rate_log.get(rate_key, [])
+    recent_hits = [float(t) for t in raw_hits if isinstance(t, (int, float)) and (now_ts - float(t)) < 60.0]
+    if len(recent_hits) >= RESELLER_RATE_LIMIT_PER_MIN:
+        rate_log[rate_key] = recent_hits
+        save_state(state)
+        return jsonify({"status": "error", "error": "Rate limit exceeded"}), 429
+
     api_clients = state.get("api_clients", {})
     client_info = api_clients.get(client_key)
 
-    if not isinstance(client_info, dict):
+    if not isinstance(client_info, dict) or client_info.get("disabled") is True:
         return jsonify({"status": "error", "error": "Invalid API key"}), 403
 
     client_limit = int(client_info.get("limit", 0))
@@ -1104,6 +1136,8 @@ def reseller_api():
             "error": api_res.get("error", "Upstream API error") if isinstance(api_res, dict) else "Upstream API error",
         }), 502
 
+    recent_hits.append(now_ts)
+    rate_log[rate_key] = recent_hits
     client_info["used"] = client_used + 1
     api_clients[client_key] = client_info
     state["api_clients"] = api_clients
@@ -1264,6 +1298,10 @@ def cron_autolike():
 
 @app.route("/webhook", methods=["POST"])
 def webhook():
+    if TELEGRAM_WEBHOOK_SECRET:
+        header_secret = (request.headers.get("X-Telegram-Bot-Api-Secret-Token") or "").strip()
+        if header_secret != TELEGRAM_WEBHOOK_SECRET:
+            return jsonify({"status": "error", "error": "Unauthorized"}), 401
     update = request.get_json(silent=True) or {}
 
     callback_query = update.get("callback_query")

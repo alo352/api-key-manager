@@ -56,7 +56,7 @@ LIKE_PACKAGES = [
 ADMIN_ID = os.environ.get("ADMIN_ID", "").strip()
 ADMIN_CHAT_URL = os.environ.get("ADMIN_CHAT_URL", "https://t.me/parnetka").strip()
 MIN_TOPUP_AMOUNT = float(os.environ.get("MIN_TOPUP_AMOUNT", "10"))
-PAYMENT_BANK = os.environ.get("PAYMENT_BANK", "ÐÑÑÐ°Ð½Ð±Ðµ Ð¡Ð¸ÑÐ¸").strip()
+PAYMENT_BANK = os.environ.get("PAYMENT_BANK", "Душанбе Сити").strip()
 PAYMENT_HOLDER = os.environ.get("PAYMENT_HOLDER", "@parnetka").strip()
 PAYMENT_CARD = os.environ.get("PAYMENT_CARD", "9762000208700509").strip()
 PAYMENT_GUIDE_PHOTO_URL = os.environ.get("PAYMENT_GUIDE_PHOTO_URL", "").strip()
@@ -71,16 +71,16 @@ REMOVE_KEYBOARD = {"remove_keyboard": True}
 LANGUAGE_SELECT_KEYBOARD = {
     "inline_keyboard": [
         [
-            {"text": "ð¹ð¯ Ð¢Ð¾Ò·Ð¸ÐºÓ£", "callback_data": "set_lang_tg"},
-            {"text": "ð·ðº Ð ÑÑÑÐºÐ¸Ð¹", "callback_data": "set_lang_ru"},
+            {"text": "🇹🇯 Тоҷикӣ", "callback_data": "set_lang_tg"},
+            {"text": "🇷🇺 Русский", "callback_data": "set_lang_ru"},
         ]
     ]
 }
 
 LANGUAGE_SELECT_TEXT = (
-    "ð <b>ÐÐ°Ð±Ð¾Ð½ÑÐ¾ Ð¸Ð½ÑÐ¸ÑÐ¾Ð± ÐºÑÐ½ÐµÐ´ / ÐÑÐ±ÐµÑÐ¸ÑÐµ ÑÐ·ÑÐº:</b>\n\n"
-    "ð¹ð¯ ÐÐ°ÑÐ¾Ð¸ Ð¸Ð´Ð¾Ð¼Ð° Ð±Ð¾ Ð·Ð°Ð±Ð¾Ð½Ð¸ ÑÐ¾Ò·Ð¸ÐºÓ£ ÑÑÐ³Ð¼Ð°Ð¸ <b>Ð¢Ð¾Ò·Ð¸ÐºÓ£</b>-ÑÐ¾ Ð¿Ð°ÑÑ ÐºÑÐ½ÐµÐ´.\n"
-    "ð·ðº ÐÐ»Ñ Ð¿ÑÐ¾Ð´Ð¾Ð»Ð¶ÐµÐ½Ð¸Ñ Ð½Ð° ÑÑÑÑÐºÐ¾Ð¼ ÑÐ·ÑÐºÐµ Ð½Ð°Ð¶Ð¼Ð¸ÑÐµ ÐºÐ½Ð¾Ð¿ÐºÑ <b>Ð ÑÑÑÐºÐ¸Ð¹</b>."
+    "🌐 <b>Забонро интихоб кунед / Выберите язык:</b>\n\n"
+    "🇹🇯 Барои идома бо забони тоҷикӣ тугмаи <b>Тоҷикӣ</b>-ро пахш кунед.\n"
+    "🇷🇺 Для продолжения на русском языке нажмите кнопку <b>Русский</b>."
 )
 
 
@@ -119,22 +119,22 @@ def get_rules_text(lang: str = "tg") -> str:
         return custom
     if norm_lang(lang) == "ru":
         return (
-            f"ð <b>ÐÑÐ°Ð²Ð¸Ð»Ð° Ð¸ ÑÑÐ»Ð¾Ð²Ð¸Ñ Ð¸ÑÐ¿Ð¾Ð»ÑÐ·Ð¾Ð²Ð°Ð½Ð¸Ñ {BOT_BRAND}:</b>\n\n"
-            "1. <b>ÐÐ¸Ð¼Ð¸Ñ 24 ÑÐ°ÑÐ°:</b> ÐÐ° Ð¾Ð´Ð¸Ð½ ID Free Fire Ð»Ð°Ð¹ÐºÐ¸ Ð¾ÑÐ¿ÑÐ°Ð²Ð»ÑÑÑÑÑ ÑÐ¾Ð»ÑÐºÐ¾ <b>1 ÑÐ°Ð· Ð² 24 ÑÐ°ÑÐ°</b>.\n"
-            "2. <b>ÐÑÐ¾Ð²ÐµÑÐºÐ° ID:</b> ÐÐ²Ð¾Ð´Ð¸ÑÐµ ID Free Fire Ð²Ð½Ð¸Ð¼Ð°ÑÐµÐ»ÑÐ½Ð¾; Ð¾ÑÐ²ÐµÑÑÑÐ²ÐµÐ½Ð½Ð¾ÑÑÑ Ð·Ð° Ð¾ÑÐ¸Ð±ÐºÑ Ð½ÐµÑÑÑ Ð¿Ð¾Ð»ÑÐ·Ð¾Ð²Ð°ÑÐµÐ»Ñ.\n"
-            "3. <b>ÐÐ°ÐºÐµÑÑ Ð¸ Ð»Ð¸Ð¼Ð¸Ñ:</b> ÐÐ¾ÑÑÑÐ¿Ð½Ñ Ð¿Ð°ÐºÐµÑÑ Ð¾Ñ <b>200 Ð»Ð°Ð¹ÐºÐ¾Ð² (2.00 Ñ.)</b> Ð´Ð¾ <b>40000 Ð»Ð°Ð¹ÐºÐ¾Ð² (260.00 Ñ. ÑÐ¾ ÑÐºÐ¸Ð´ÐºÐ¾Ð¹ 35% Ð¾Ñ 20000 Ð»Ð°Ð¹ÐºÐ¾Ð²; Ð¾Ñ 800 Ð»Ð°Ð¹ÐºÐ¾Ð² â ÑÐºÐ¸Ð´ÐºÐ° 13%)</b>.\n"
-            "4. <b>ÐÐ¾Ð¿Ð¾Ð»Ð½ÐµÐ½Ð¸Ðµ Ð±Ð°Ð»Ð°Ð½ÑÐ° Ð¸ Ð»Ð¸Ð¼Ð¸ÑÐ°:</b> ÐÑÐ¸ Ð¿Ð¾Ð¿Ð¾Ð»Ð½ÐµÐ½Ð¸Ð¸ Ð±Ð°Ð»Ð°Ð½ÑÐ° Ð°Ð²ÑÐ¾Ð¼Ð°ÑÐ¸ÑÐµÑÐºÐ¸ Ð´Ð¾Ð±Ð°Ð²Ð»ÑÐµÑÑÑ ÑÐ¾Ð¾ÑÐ²ÐµÑÑÑÐ²ÑÑÑÐ¸Ð¹ Ð»Ð¸Ð¼Ð¸Ñ.\n"
-            "5. <b>ÐÐ¾Ð·Ð²ÑÐ°Ñ ÑÑÐµÐ´ÑÑÐ²:</b> Ð¡ÑÐµÐ´ÑÑÐ²Ð° Ð·Ð° ÑÑÐ¿ÐµÑÐ½Ð¾ Ð²ÑÐ¿Ð¾Ð»Ð½ÐµÐ½Ð½ÑÐµ Ð·Ð°ÐºÐ°Ð·Ñ Ð²Ð¾Ð·Ð²ÑÐ°ÑÑ Ð½Ðµ Ð¿Ð¾Ð´Ð»ÐµÐ¶Ð°Ñ.\n"
-            "6. <b>ÐÐµÐ·Ð¾Ð¿Ð°ÑÐ½Ð¾ÑÑÑ Ð¸ Ð¿ÑÐ°Ð²Ð¸Ð»Ð°:</b> Ð¡Ð¿Ð°Ð¼, ÑÐ°ÑÑÑÐµ Ð·Ð°Ð¿ÑÐ¾ÑÑ Ð¸Ð»Ð¸ Ð¿Ð¾Ð¿ÑÑÐºÐ¸ Ð·Ð»Ð¾ÑÐ¿Ð¾ÑÑÐµÐ±Ð»ÐµÐ½Ð¸Ñ Ð¿ÑÐ¸Ð²Ð¾Ð´ÑÑ Ðº Ð±Ð»Ð¾ÐºÐ¸ÑÐ¾Ð²ÐºÐµ Ð´Ð¾ÑÑÑÐ¿Ð°."
+            f"📜 <b>Правила и условия использования {BOT_BRAND}:</b>\n\n"
+            "1. <b>Лимит 24 часа:</b> На один ID Free Fire лайки отправляются только <b>1 раз в 24 часа</b>.\n"
+            "2. <b>Проверка ID:</b> Вводите ID Free Fire внимательно; ответственность за ошибку несёт пользователь.\n"
+            "3. <b>Пакеты и лимит:</b> Доступны пакеты от <b>200 лайков (2.00 с.)</b> до <b>40000 лайков (260.00 с. со скидкой 35% от 20000 лайков; от 800 лайков — скидка 13%)</b>.\n"
+            "4. <b>Пополнение баланса и лимита:</b> При пополнении баланса автоматически добавляется соответствующий лимит.\n"
+            "5. <b>Возврат средств:</b> Средства за успешно выполненные заказы возврату не подлежат.\n"
+            "6. <b>Безопасность и правила:</b> Спам, частые запросы или попытки злоупотребления приводят к блокировке доступа."
         )
     return (
-        f"ð <b>ÒÐ¾Ð¸Ð´Ð°Ò³Ð¾ Ð²Ð° ÑÐ°ÑÑÒ³Ð¾Ð¸ Ð¸ÑÑÐ¸ÑÐ¾Ð´Ð°Ð¸ {BOT_BRAND}:</b>\n\n"
-        "1. <b>ÐÐ°Ò³Ð´ÑÐ´Ð¸ÑÑÐ¸ 24 ÑÐ¾Ð°Ñ:</b> ÐÐ°ÑÐ¾Ð¸ Ò³Ð°Ñ ÑÐº ID-Ð¸ Free Fire ÑÐ°Ð½Ò³Ð¾ Ð´Ð°Ñ <b>24 ÑÐ¾Ð°Ñ ÑÐº Ð±Ð¾Ñ</b> Ð»Ð°Ð¹Ðº Ð·Ð°Ð´Ð° Ð¼ÐµÑÐ°Ð²Ð°Ð´.\n"
-        "2. <b>Ð¡Ð°Ð½Ò·Ð¸ÑÐ¸ ID:</b> ID-Ð¸ Free Fire-ÑÐ¾ Ð±Ð¾Ð´Ð¸ÒÒÐ°Ñ Ð²Ð¾ÑÐ¸Ð´ ÐºÑÐ½ÐµÐ´; Ð¼Ð°ÑÑÑÐ»Ð¸ÑÑÐ¸ ÑÐ°ÑÐ¾ Ð±Ð°Ñ Ð´Ó¯ÑÐ¸ ÐºÐ¾ÑÐ±Ð°Ñ Ð°ÑÑ.\n"
-        "3. <b>ÐÐ°ÑÑÐ°Ò³Ð¾ Ð²Ð° Ð»Ð¸Ð¼Ð¸Ñ:</b> ÐÐ°ÑÑÐ°Ò³Ð¾ Ð°Ð· <b>200 Ð»Ð°Ð¹Ðº (2.00 Ñ.)</b> ÑÐ¾ <b>40000 Ð»Ð°Ð¹Ðº (260.00 Ñ. Ð±Ð¾ 35% ÑÐ°ÑÑÐ¸Ñ Ð°Ð· 20000 Ð»Ð°Ð¹Ðº; Ð°Ð· 800 Ð»Ð°Ð¹Ðº 13% ÑÐ°ÑÑÐ¸Ñ)</b> Ð¿ÐµÑÐ½Ð¸Ò³Ð¾Ð´ Ð¼ÐµÑÐ°Ð²Ð°Ð½Ð´.\n"
-        "4. <b>ÐÑÑÐºÑÐ½Ð¸Ð¸ Ð±Ð°Ð»Ð°Ð½Ñ Ð²Ð° Ð»Ð¸Ð¼Ð¸Ñ:</b> Ò²Ð°Ð½Ð³Ð¾Ð¼Ð¸ Ð¿ÑÑÐºÑÐ½Ð¸Ð¸ Ð±Ð°Ð»Ð°Ð½Ñ Ð±Ð° ÑÐ°Ð²ÑÐ¸ ÑÑÐ´ÐºÐ¾Ñ Ð¼ÑÐ²Ð¾ÑÐ¸ÒÐ¸ Ð¼Ð°Ð±Ð»Ð°Ò Ð»Ð¸Ð¼Ð¸Ñ Ð½Ð¸Ð· Ð¸Ð»Ð¾Ð²Ð° Ð¼ÐµÑÐ°Ð²Ð°Ð´.\n"
-        "5. <b>ÐÐ°ÑÐ³Ð°ÑÑÐ¸ Ð¼Ð°Ð±Ð»Ð°Ò:</b> ÐÐ°Ð±Ð»Ð°Ò Ð±Ð°ÑÐ¾Ð¸ ÑÐ°ÑÐ¼Ð¾Ð¸ÑÒ³Ð¾Ð¸ Ð±Ð¾Ð¼ÑÐ²Ð°ÑÑÐ°ÒÐ¸ÑÑ Ð¸Ò·ÑÐ¾ÑÑÐ´Ð° Ð±Ð°ÑÐ³Ð°ÑÐ´Ð¾Ð½Ð¸Ð´Ð° Ð½Ð°Ð¼ÐµÑÐ°Ð²Ð°Ð´.\n"
-        "6. <b>ÐÐ¼Ð½Ð¸ÑÑ Ð²Ð° Ð¾Ð´Ð¾Ð±:</b> Ð¡Ð¿Ð°Ð¼, Ð´Ð°ÑÑÐ¾ÑÑÒ³Ð¾Ð¸ Ð¿Ð°Ð¹Ð´Ð°ÑÐ¿Ð°Ð¹ Ñ ÐºÓ¯ÑÐ¸ÑÐ¸ ÑÓ¯Ð¸Ð¸ÑÑÐ¸ÑÐ¾Ð´Ð° Ð±Ð¾Ð¸ÑÐ¸ Ð±Ð°ÑÑÐ° ÑÑÐ´Ð°Ð½Ð¸ Ð´Ð°ÑÑÑÐ°ÑÓ£ Ð¼ÐµÐ³Ð°ÑÐ´Ð°Ð´."
+        f"📜 <b>Қоидаҳо ва шартҳои истифодаи {BOT_BRAND}:</b>\n\n"
+        "1. <b>Маҳдудияти 24 соат:</b> Барои ҳар як ID-и Free Fire танҳо дар <b>24 соат як бор</b> лайк зада мешавад.\n"
+        "2. <b>Санҷиши ID:</b> ID-и Free Fire-ро бодиққат ворид кунед; масъулияти хато бар дӯши корбар аст.\n"
+        "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (2.00 с.)</b> то <b>40000 лайк (260.00 с. бо 35% тахфиф аз 20000 лайк; аз 800 лайк 13% тахфиф)</b> пешниҳод мешаванд.\n"
+        "4. <b>Пуркунии баланс ва лимит:</b> Ҳангоми пуркунии баланс ба таври худкор мувофиқи маблағ лимит низ илова мешавад.\n"
+        "5. <b>Баргашти маблағ:</b> Маблағ барои фармоишҳои бомуваффақият иҷрошуда баргардонида намешавад.\n"
+        "6. <b>Амният ва одоб:</b> Спам, дархостҳои пайдарпай ё кӯшиши сӯиистифода боиси баста шудани дастрасӣ мегардад."
     )
 
 
@@ -146,18 +146,18 @@ def build_like_menu_keyboard(lang: str = "tg") -> dict:
         if is_autolike_package(likes):
             days = calc_autolike_days(likes)
             label = (
-                f"ð {likes} Ð»Ð°Ð¹ÐºÐ¾Ð² â¢ {days}Ð´. â {price:.2f} Ñ."
+                f"🔄 {likes} лайков • {days}д. — {price:.2f} с."
                 if is_ru
-                else f"ð {likes} Ð»Ð°Ð¹Ðº â¢ {days}Ñ. â {price:.2f} Ñ."
+                else f"🔄 {likes} лайк • {days}р. — {price:.2f} с."
             )
         else:
             label = (
-                f"â¡ {likes} Ð»Ð°Ð¹ÐºÐ¾Ð² â¢ 1Ð´. â {price:.2f} Ñ."
+                f"⚡ {likes} лайков • 1д. — {price:.2f} с."
                 if is_ru
-                else f"â¡ {likes} Ð»Ð°Ð¹Ðº â¢ 1Ñ. â {price:.2f} Ñ."
+                else f"⚡ {likes} лайк • 1р. — {price:.2f} с."
             )
         rows.append([{"text": label, "callback_data": f"pack_{likes}"}])
-    rows.append([{"text": "â¬ï¸ ÐÐ°Ð·Ð°Ð´" if is_ru else "â¬ï¸ ÐÐ¾Ð·Ð³Ð°ÑÑ", "callback_data": "back_main"}])
+    rows.append([{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}])
     return {"inline_keyboard": rows}
 
 
@@ -167,24 +167,24 @@ def build_main_keyboard(lang: str = "tg") -> dict:
     if clean_url and not clean_url.startswith(("http://", "https://")):
         clean_url = f"https://t.me/{clean_url}"
     support_btn = (
-        {"text": "ð§ Support", "url": clean_url}
+        {"text": "🎧 Support", "url": clean_url}
         if clean_url
-        else {"text": "ð§ Support", "callback_data": "menu_admin"}
+        else {"text": "🎧 Support", "callback_data": "menu_admin"}
     )
     if is_ru:
         return {
             "inline_keyboard": [
                 [
-                    {"text": "ð¥ ÐÐ°ÐºÐ°Ð·Ð°ÑÑ Ð»Ð°Ð¹ÐºÐ¸", "callback_data": "menu_ff_likes"},
-                    {"text": "ð° ÐÐ¾Ð¿Ð¾Ð»Ð½Ð¸ÑÑ", "callback_data": "menu_topup"},
+                    {"text": "🔥 Заказать лайки", "callback_data": "menu_ff_likes"},
+                    {"text": "💰 Пополнить", "callback_data": "menu_topup"},
                 ],
                 [
-                    {"text": "ð³ ÐÐ¾Ð¹ Ð±Ð°Ð»Ð°Ð½Ñ", "callback_data": "menu_balance"},
-                    {"text": "ð¤ ÐÐ¾Ð¹ Ð¿ÑÐ¾ÑÐ¸Ð»Ñ", "callback_data": "menu_profile"},
+                    {"text": "💳 Мой баланс", "callback_data": "menu_balance"},
+                    {"text": "👤 Мой профиль", "callback_data": "menu_profile"},
                 ],
                 [
-                    {"text": "ð¥ Ð ÐµÑÐµÑÐ°Ð»", "callback_data": "menu_referral"},
-                    {"text": "ð ÐÑÐ°Ð²Ð¸Ð»Ð°", "callback_data": "menu_rules"},
+                    {"text": "👥 Реферал", "callback_data": "menu_referral"},
+                    {"text": "📜 Правила", "callback_data": "menu_rules"},
                 ],
                 [
                     support_btn,
@@ -194,16 +194,16 @@ def build_main_keyboard(lang: str = "tg") -> dict:
     return {
         "inline_keyboard": [
             [
-                {"text": "ð¥ ÐÐ°Ð´Ð°Ð½Ð¸ Ð»Ð°Ð¹Ðº", "callback_data": "menu_ff_likes"},
-                {"text": "ð° ÐÑÑ ÐºÐ°ÑÐ´Ð°Ð½", "callback_data": "menu_topup"},
+                {"text": "🔥 Задани лайк", "callback_data": "menu_ff_likes"},
+                {"text": "💰 Пур кардан", "callback_data": "menu_topup"},
             ],
             [
-                {"text": "ð³ ÐÐ°Ð»Ð°Ð½ÑÐ¸ Ð¼Ð°Ð½", "callback_data": "menu_balance"},
-                {"text": "ð¤ ÐÑÐ¾ÑÐ¸Ð»Ð¸ Ð¼Ð°Ð½", "callback_data": "menu_profile"},
+                {"text": "💳 Баланси ман", "callback_data": "menu_balance"},
+                {"text": "👤 Профили ман", "callback_data": "menu_profile"},
             ],
             [
-                {"text": "ð¥ Ð ÐµÑÐµÑÐ°Ð»", "callback_data": "menu_referral"},
-                {"text": "ð ÒÐ¾Ð½ÑÐ½Ò³Ð¾", "callback_data": "menu_rules"},
+                {"text": "👥 Реферал", "callback_data": "menu_referral"},
+                {"text": "📜 Қонунҳо", "callback_data": "menu_rules"},
             ],
             [
                 support_btn,
@@ -216,7 +216,7 @@ def build_back_keyboard(lang: str = "tg") -> dict:
     is_ru = norm_lang(lang) == "ru"
     return {
         "inline_keyboard": [
-            [{"text": "â¬ï¸ ÐÐ°Ð·Ð°Ð´" if is_ru else "â¬ï¸ ÐÐ¾Ð·Ð³Ð°ÑÑ", "callback_data": "back_main"}],
+            [{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}],
         ]
     }
 
@@ -225,8 +225,8 @@ def build_topup_keyboard(lang: str = "tg") -> dict:
     is_ru = norm_lang(lang) == "ru"
     return {
         "inline_keyboard": [
-            [{"text": "â Ð¯ Ð¾Ð¿Ð»Ð°ÑÐ¸Ð»" if is_ru else "â ÐÐ°ÑÐ´Ð¾ÑÑ ÐºÐ°ÑÐ´Ð°Ð¼", "callback_data": "topup_paid"}],
-            [{"text": "â¬ï¸ ÐÐ°Ð·Ð°Ð´" if is_ru else "â¬ï¸ ÐÐ¾Ð·Ð³Ð°ÑÑ", "callback_data": "back_main"}],
+            [{"text": "✅ Я оплатил" if is_ru else "✅ Пардохт кардам", "callback_data": "topup_paid"}],
+            [{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}],
         ]
     }
 
@@ -517,7 +517,7 @@ def delete_message(chat_id: int, message_id: int) -> None:
 
 
 def clear_bottom_keyboard(chat_id: int) -> None:
-    res = send_message(chat_id, "â¨ï¸", REMOVE_KEYBOARD)
+    res = send_message(chat_id, "⌨️", REMOVE_KEYBOARD)
     if isinstance(res, dict) and res.get("ok"):
         msg_id = res.get("result", {}).get("message_id")
         if msg_id:
@@ -610,7 +610,7 @@ def _extract_player_region(data: dict) -> str:
 def call_master_api(ff_uid: str) -> dict:
     srv, key = get_like_api_config()
     if not srv or not key:
-        return {"error": "LIKE_SERVER_URL Ñ LIKE_API_KEY Ð´Ð°Ñ Environment Variables Ð³ÑÐ·Ð¾ÑÑÐ° Ð½Ð°ÑÑÐ´Ð°Ð°ÑÑ"}
+        return {"error": "LIKE_SERVER_URL ё LIKE_API_KEY дар Environment Variables гузошта нашудааст"}
     try:
         resp = requests.get(
             srv,
@@ -620,14 +620,14 @@ def call_master_api(ff_uid: str) -> dict:
         try:
             payload = resp.json()
         except Exception:
-            return {"error": f"Ò¶Ð°Ð²Ð¾Ð±Ð¸ Ð½Ð¾Ð´ÑÑÑÑÑÐ¸ ÑÐµÑÐ²ÐµÑ (HTTP {resp.status_code})"}
+            return {"error": f"Ҷавоби нодурусти сервер (HTTP {resp.status_code})"}
 
         if not isinstance(payload, dict):
-            return {"error": "Ò¶Ð°Ð²Ð¾Ð±Ð¸ Ð½Ð¾Ð´ÑÑÑÑÑÐ¸ ÑÐµÑÐ²ÐµÑ"}
+            return {"error": "Ҷавоби нодурусти сервер"}
 
         status_str = str(payload.get("status", "")).strip().lower()
         if status_str in ("error", "fail", "failed"):
-            return {"error": str(payload.get("error") or payload.get("message") or "Ð¥Ð°ÑÐ¾Ð³Ó£ Ð°Ð· ÑÐµÑÐ²ÐµÑÐ¸ Ð»Ð°Ð¹Ðº")}
+            return {"error": str(payload.get("error") or payload.get("message") or "Хатогӣ аз сервери лайк")}
 
         if resp.status_code >= 400 and "LikesGivenByAPI" not in payload and "likes_sent" not in payload:
             return {"error": str(payload.get("error") or payload.get("message") or f"HTTP {resp.status_code}")}
@@ -639,24 +639,24 @@ def call_master_api(ff_uid: str) -> dict:
 
 def main_menu_text(first_name: str, tg_user_id: int, lang: str = "tg") -> str:
     is_ru = norm_lang(lang) == "ru"
-    clean_name = (first_name or ("Ð¿Ð¾Ð»ÑÐ·Ð¾Ð²Ð°ÑÐµÐ»Ñ" if is_ru else "ÐºÐ¾ÑÐ±Ð°Ñ")).strip()
+    clean_name = (first_name or ("пользователь" if is_ru else "корбар")).strip()
     pct = int(round(REFERRAL_TOPUP_PERCENT * 100))
     if is_ru:
         return (
-            f"ð¥ <b>{BOT_BRAND}</b> â 100% Ð¾ÑÐ¸ÑÐ¸Ð°Ð»ÑÐ½ÑÐµ Ð¸ Ð±ÑÑÑÑÑÐµ Ð»Ð°Ð¹ÐºÐ¸ Free Fire!\n"
-            f"ÐÑÐ¸Ð²ÐµÑ, <b>{clean_name}</b>! ð <code>{tg_user_id}</code>\n\n"
-            f"â¡ <b>200 Ð»Ð°Ð¹ÐºÐ¾Ð² Ð·Ð° 10 ÑÐµÐºÑÐ½Ð´</b> (Ð²ÑÐµÐ³Ð¾ {PRICE_PER_200_LIKES:.2f} Ñ.)\n"
-            f"ð <b>ÐÐ²ÑÐ¾-Ð»Ð°Ð¹ÐºÐ¸ (400â40 000):</b> ÐºÐ°Ð¶Ð´ÑÐ¹ Ð´ÐµÐ½Ñ Ð»Ð°Ð¹ÐºÐ¸ Ð½Ð°ÑÐ¸ÑÐ»ÑÑÑÑÑ Ð°Ð²ÑÐ¾Ð¼Ð°ÑÐ¸ÑÐµÑÐºÐ¸!\n"
-            f"ð <b>ÐÐ¾Ð½ÑÑ:</b> ÐÑÐ¸Ð³Ð»Ð°ÑÐ°Ð¹ÑÐµ Ð´ÑÑÐ·ÐµÐ¹ â Ð¿Ð¾Ð»ÑÑÐ°Ð¹ÑÐµ <b>+{REFERRAL_BONUS_SOMONI:.2f} Ñ.</b> Ð¸ <b>{pct}%</b> Ð¾Ñ Ð¸Ñ Ð¿Ð¾Ð¿Ð¾Ð»Ð½ÐµÐ½Ð¸Ð¹!\n\n"
-            f"ð ÐÑÐ±ÐµÑÐ¸ÑÐµ Ð½ÑÐ¶Ð½ÑÐ¹ ÑÐ°Ð·Ð´ÐµÐ»:"
+            f"🔥 <b>{BOT_BRAND}</b> — 100% официальные и быстрые лайки Free Fire!\n"
+            f"Привет, <b>{clean_name}</b>! 🆔 <code>{tg_user_id}</code>\n\n"
+            f"⚡ <b>200 лайков за 10 секунд</b> (всего {PRICE_PER_200_LIKES:.2f} с.)\n"
+            f"🔄 <b>Авто-лайки (400–40 000):</b> каждый день лайки начисляются автоматически!\n"
+            f"🎁 <b>Бонус:</b> Приглашайте друзей — получайте <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> и <b>{pct}%</b> от их пополнений!\n\n"
+            f"👇 Выберите нужный раздел:"
         )
     return (
-        f"ð¥ <b>{BOT_BRAND}</b> â ÐÐ°Ð¹ÐºÐ¸ 100% ÑÐ°ÑÐ¼Ó£ Ð²Ð° ÑÐ°Ð²ÑÐ¸Ð¸ Free Fire!\n"
-        f"Ð¡Ð°Ð»Ð¾Ð¼, <b>{clean_name}</b>! ð <code>{tg_user_id}</code>\n\n"
-        f"â¡ <b>200 Ð»Ð°Ð¹Ðº Ð´Ð°Ñ 10 ÑÐ¾Ð½Ð¸Ñ</b> (Ò³Ð°Ð¼Ð°Ð³Ó£ {PRICE_PER_200_LIKES:.2f} Ñ.)\n"
-        f"ð <b>ÐÐ²ÑÐ¾-Ð»Ð°Ð¹Ðº (400â40 000):</b> Ò³Ð°Ñ ÑÓ¯Ð· ÑÑÐ´ÐºÐ¾Ñ Ð»Ð°Ð¹Ðº Ð¼ÐµÑÐ°Ð²Ð°Ð´!\n"
-        f"ð <b>ÐÐ¾Ð½ÑÑ:</b> ÐÓ¯ÑÑÐ¾Ð½ÑÐ¾ Ð´Ð°ÑÐ²Ð°Ñ ÐºÑÐ½ÐµÐ´ â <b>+{REFERRAL_BONUS_SOMONI:.2f} Ñ.</b> Ð²Ð° <b>{pct}%</b> Ð°Ð· Ð¿ÑÑÐºÑÐ½Ð¸Ð¸ Ð¾Ð½Ò³Ð¾ Ð³Ð¸ÑÐµÐ´!\n\n"
-        f"ð ÐÐ°ÑÑÐ¸ Ð´Ð¸Ð»ÑÐ¾Ò³ÑÐ¾ Ð¸Ð½ÑÐ¸ÑÐ¾Ð± ÐºÑÐ½ÐµÐ´:"
+        f"🔥 <b>{BOT_BRAND}</b> — Лайки 100% расмӣ ва фаврии Free Fire!\n"
+        f"Салом, <b>{clean_name}</b>! 🆔 <code>{tg_user_id}</code>\n\n"
+        f"⚡ <b>200 лайк дар 10 сония</b> (ҳамагӣ {PRICE_PER_200_LIKES:.2f} с.)\n"
+        f"🔄 <b>Авто-лайк (400–40 000):</b> ҳар рӯз худкор лайк меравад!\n"
+        f"🎁 <b>Бонус:</b> Дӯстонро даъват кунед — <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ва <b>{pct}%</b> аз пуркунии онҳо гиред!\n\n"
+        f"👇 Бахши дилхоҳро интихоб кунед:"
     )
 
 
@@ -679,11 +679,11 @@ def execute_like_order(
         user["step"] = None
         save_state(state)
         msg = (
-            "â <b>ÐÐ°Ñ Ð»Ð¸ÑÐ½ÑÐ¹ Ð»Ð¸Ð¼Ð¸Ñ Ð¸ÑÑÐµÑÐ¿Ð°Ð½</b>\n"
-            "Ð§ÑÐ¾Ð±Ñ ÑÐ²ÐµÐ»Ð¸ÑÐ¸ÑÑ Ð»Ð¸Ð¼Ð¸Ñ Ð¸ Ð±Ð°Ð»Ð°Ð½Ñ, Ð¸ÑÐ¿Ð¾Ð»ÑÐ·ÑÐ¹ÑÐµ ÑÐ°Ð·Ð´ÐµÐ» <b>ð° ÐÐ¾Ð¿Ð¾Ð»Ð½Ð¸ÑÑ</b>."
+            "⛔ <b>Ваш личный лимит исчерпан</b>\n"
+            "Чтобы увеличить лимит и баланс, используйте раздел <b>💰 Пополнить</b>."
             if is_ru
-            else "â <b>ÐÐ¸Ð¼Ð¸ÑÐ¸ ÑÐ°ÑÑÐ¸Ð¸ ÑÑÐ¼Ð¾ ÑÐ°Ð¼Ð¾Ð¼ ÑÑÐ´</b>\n"
-            "ÐÐ°ÑÐ¾Ð¸ Ð·Ð¸ÑÐ´ ÐºÐ°ÑÐ´Ð°Ð½Ð¸ Ð»Ð¸Ð¼Ð¸Ñ Ð²Ð° Ð±Ð°Ð»Ð°Ð½Ñ Ð±Ð°ÑÑÐ¸ <b>ð° ÐÑÑ ÐºÐ°ÑÐ´Ð°Ð½</b>-ÑÐ¾ Ð¸ÑÑÐ¸ÑÐ¾Ð´Ð° Ð±Ð°ÑÐµÐ´."
+            else "⛔ <b>Лимити шахсии шумо тамом шуд</b>\n"
+            "Барои зиёд кардани лимит ва баланс бахши <b>💰 Пур кардан</b>-ро истифода баред."
         )
         send_message(chat_id, msg, main_kb)
         return
@@ -692,11 +692,11 @@ def execute_like_order(
         user["step"] = None
         save_state(state)
         msg = (
-            f"â ï¸ <b>ÐÐµÐ´Ð¾ÑÑÐ°ÑÐ¾ÑÐ½Ð¾ Ð»Ð¸Ð¼Ð¸ÑÐ°</b>\n"
-            f"ÐÐ»Ñ ÑÑÐ¾Ð³Ð¾ Ð·Ð°ÐºÐ°Ð·Ð° ÑÑÐµÐ±ÑÐµÑÑÑ <b>{needed_reqs}</b> Ð»Ð¸Ð¼Ð¸ÑÐ°, Ð½Ð¾ Ð½Ð° Ð²Ð°ÑÐµÐ¼ ÑÑÑÑÐµ Ð¾ÑÑÐ°Ð»Ð¾ÑÑ <b>{user_remaining}</b>."
+            f"⚠️ <b>Недостаточно лимита</b>\n"
+            f"Для этого заказа требуется <b>{needed_reqs}</b> лимита, но на вашем счёте осталось <b>{user_remaining}</b>."
             if is_ru
-            else f"â ï¸ <b>ÐÐ¸Ð¼Ð¸ÑÐ¸ ÑÑÐ¼Ð¾ Ð½Ð¾ÐºÐ¸ÑÐ¾Ñ Ð°ÑÑ</b>\n"
-            f"ÐÐ°ÑÐ¾Ð¸ Ð¸Ð½ ÑÐ°ÑÐ¼Ð¾Ð¸Ñ <b>{needed_reqs}</b> Ð»Ð¸Ð¼Ð¸Ñ Ð»Ð¾Ð·Ð¸Ð¼ Ð°ÑÑ, Ð°Ð¼Ð¼Ð¾ Ð´Ð°Ñ Ò³Ð¸ÑÐ¾Ð±Ð¸ ÑÑÐ¼Ð¾ <b>{user_remaining}</b> Ð»Ð¸Ð¼Ð¸Ñ Ð±Ð¾ÒÓ£ Ð¼Ð¾Ð½Ð´Ð°Ð°ÑÑ."
+            else f"⚠️ <b>Лимити шумо нокифоя аст</b>\n"
+            f"Барои ин фармоиш <b>{needed_reqs}</b> лимит лозим аст, аммо дар ҳисоби шумо <b>{user_remaining}</b> лимит боқӣ мондааст."
         )
         send_message(chat_id, msg, main_kb)
         return
@@ -706,13 +706,13 @@ def execute_like_order(
         user["step"] = None
         save_state(state)
         msg = (
-            f"â <b>ÐÐµÐ´Ð¾ÑÑÐ°ÑÐ¾ÑÐ½Ð¾ ÑÑÐµÐ´ÑÑÐ²</b>\n"
-            f"â¢ Ð¢ÑÐµÐ±ÑÐµÑÑÑ: <b>{price:.2f} Ñ.</b>\n"
-            f"â¢ ÐÐ°Ñ Ð±Ð°Ð»Ð°Ð½Ñ: <b>{balance:.2f} Ñ.</b>"
+            f"❌ <b>Недостаточно средств</b>\n"
+            f"• Требуется: <b>{price:.2f} с.</b>\n"
+            f"• Ваш баланс: <b>{balance:.2f} с.</b>"
             if is_ru
-            else f"â <b>ÐÐ°Ð±Ð»Ð°Ò ÐºÐ¾ÑÓ£ Ð½ÐµÑÑ</b>\n"
-            f"â¢ ÐÐ¾Ð·Ð¸Ð¼: <b>{price:.2f} Ñ.</b>\n"
-            f"â¢ ÐÐ°Ð»Ð°Ð½ÑÐ¸ ÑÑÐ¼Ð¾: <b>{balance:.2f} Ñ.</b>"
+            else f"❌ <b>Маблағ кофӣ нест</b>\n"
+            f"• Лозим: <b>{price:.2f} с.</b>\n"
+            f"• Баланси шумо: <b>{balance:.2f} с.</b>"
         )
         send_message(chat_id, msg, main_kb)
         return
@@ -728,15 +728,15 @@ def execute_like_order(
         user["step"] = None
         save_state(state)
         msg = (
-            f"â³ <b>ÐÐ° ÑÑÐ¾Ñ ID ÑÐ¶Ðµ Ð±ÑÐ»Ð¸ Ð¾ÑÐ¿ÑÐ°Ð²Ð»ÐµÐ½Ñ Ð»Ð°Ð¹ÐºÐ¸ Ð·Ð° Ð¿Ð¾ÑÐ»ÐµÐ´Ð½Ð¸Ðµ 24 ÑÐ°ÑÐ°!</b>\n"
-            f"ð UID: <code>{ff_uid}</code>\n"
-            f"ð ÐÐ¾ ÑÐ»ÐµÐ´ÑÑÑÐµÐ¹ Ð¾ÑÐ¿ÑÐ°Ð²ÐºÐ¸ Ð¾ÑÑÐ°Ð»Ð¾ÑÑ: <b>{rem_h} Ñ. {rem_m} Ð¼Ð¸Ð½.</b>\n"
-            f"ð³ ÐÐ°Ñ Ð±Ð°Ð»Ð°Ð½Ñ Ð¸ Ð»Ð¸Ð¼Ð¸Ñ Ð½Ðµ ÑÐ¿Ð¸ÑÐ°Ð½Ñ."
+            f"⏳ <b>На этот ID уже были отправлены лайки за последние 24 часа!</b>\n"
+            f"🆔 UID: <code>{ff_uid}</code>\n"
+            f"🕒 До следующей отправки осталось: <b>{rem_h} ч. {rem_m} мин.</b>\n"
+            f"💳 Ваш баланс и лимит не списаны."
             if is_ru
-            else f"â³ <b>ÐÐ° Ð¸Ð½ ID Ð°Ð»Ð»Ð°ÐºÐ°Ð¹ Ð´Ð°Ñ 24 ÑÐ¾Ð°ÑÐ¸ Ð¾ÑÐ¸Ñ Ð»Ð°Ð¹Ðº Ð·Ð°Ð´Ð° ÑÑÐ´Ð°Ð°ÑÑ!</b>\n"
-            f"ð UID: <code>{ff_uid}</code>\n"
-            f"ð Ð¢Ð¾ Ð¸Ð¼ÐºÐ¾Ð½Ð¸ Ð»Ð°Ð¹ÐºÐ¸ Ð½Ð°Ð²Ð±Ð°ÑÓ£: <b>{rem_h} ÑÐ¾Ð°Ñ {rem_m} Ð´Ð°ÒÐ¸ÒÐ°</b> Ð¼Ð¾Ð½Ð´.\n"
-            f"ð³ ÐÐ°Ð»Ð°Ð½Ñ Ð²Ð° Ð»Ð¸Ð¼Ð¸ÑÐ¸ ÑÑÐ¼Ð¾ Ð±ÐµÑÐ°ÒÐ¹Ð¸Ñ Ð¼Ð¾Ð½Ð´ (Ð±ÐµÒ³ÑÐ´Ð° ÑÐ°ÑÑ Ð½Ð°ÑÑÐ´)."
+            else f"⏳ <b>Ба ин ID аллакай дар 24 соати охир лайк зада шудааст!</b>\n"
+            f"🆔 UID: <code>{ff_uid}</code>\n"
+            f"🕒 То имкони лайки навбатӣ: <b>{rem_h} соат {rem_m} дақиқа</b> монд.\n"
+            f"💳 Баланс ва лимити шумо бетағйир монд (беҳуда сарф нашуд)."
         )
         send_message(chat_id, msg, main_kb)
         return
@@ -744,18 +744,18 @@ def execute_like_order(
     def _render_progress_bar(pct: int) -> str:
         clamped = max(1, min(100, int(pct)))
         filled = max(1, min(10, round(clamped / 10)))
-        return "â" * filled + "â" * (10 - filled)
+        return "▓" * filled + "░" * (10 - filled)
 
     def _update_progress(msg_id: int | None, pct: int, stage_text: str) -> int | None:
         bar = _render_progress_bar(pct)
-        title = "â³ <b>ÐÑÐ¿ÑÐ°Ð²ÐºÐ° Ð»Ð°Ð¹ÐºÐ¾Ð² Ð² Free Fire...</b>" if is_ru else "â³ <b>ÐÑÑÐ¾Ð»Ð¸ Ð»Ð°Ð¹Ðº Ð±Ð° Free Fire...</b>"
-        prog_lbl = "ð ÐÑÐ¾Ð³ÑÐµÑÑ:" if is_ru else "ð ÐÐµÑÑÐ°Ð²Ó£:"
+        title = "⏳ <b>Отправка лайков в Free Fire...</b>" if is_ru else "⏳ <b>Ирсоли лайк ба Free Fire...</b>"
+        prog_lbl = "📊 Прогресс:" if is_ru else "📊 Пешравӣ:"
         body = (
             f"{title}\n"
-            f"ð UID: <code>{ff_uid}</code>\n"
+            f"🆔 UID: <code>{ff_uid}</code>\n"
             f"{prog_lbl} <b>{pct}%</b>\n"
             f"<code>[{bar}]</code>\n"
-            f"ð {stage_text}"
+            f"🔄 {stage_text}"
         )
         if msg_id:
             edit_message(chat_id, msg_id, body, {"inline_keyboard": []})
@@ -768,13 +768,13 @@ def execute_like_order(
     progress_msg_id = _update_progress(
         None,
         1,
-        "ÐÐ¾Ð´Ð³Ð¾ÑÐ¾Ð²ÐºÐ° Ð·Ð°Ð¿ÑÐ¾ÑÐ° Ð½Ð° Ð»Ð°Ð¹ÐºÐ¸..." if is_ru else "ÐÐ¼Ð¾Ð´Ð°ÑÐ¾Ð·Ð¸Ð¸ Ð´Ð°ÑÑÐ¾ÑÑÐ¸ Ð»Ð°Ð¹Ðº...",
+        "Подготовка запроса на лайки..." if is_ru else "Омодасозии дархости лайк...",
     )
     time.sleep(1.5)
     progress_msg_id = _update_progress(
         progress_msg_id,
         35,
-        "ÐÐ¾Ð´ÐºÐ»ÑÑÐµÐ½Ð¸Ðµ Ðº ÑÐµÑÐ²ÐµÑÑ Ð¸ Ð¾ÑÐ¿ÑÐ°Ð²ÐºÐ° Ð»Ð°Ð¹ÐºÐ¾Ð²..." if is_ru else "ÐÐ°Ð¹Ð²Ð°ÑÑÑÐ°Ð²Ó£ Ð±Ð° ÑÐµÑÐ²ÐµÑ Ð²Ð° Ð¸ÑÑÐ¾Ð»Ð¸ Ð»Ð°Ð¹Ðº...",
+        "Подключение к серверу и отправка лайков..." if is_ru else "Пайвастшавӣ ба сервер ва ирсоли лайк...",
     )
 
     success_reqs = 0
@@ -792,7 +792,7 @@ def execute_like_order(
             progress_msg_id = _update_progress(
                 progress_msg_id,
                 70,
-                "ÐÐ¶Ð¸Ð´Ð°Ð½Ð¸Ðµ Ð¿ÐµÑÐµÐ´ ÑÐ»ÐµÐ´ÑÑÑÐ¸Ð¼ Ð·Ð°Ð¿ÑÐ¾ÑÐ¾Ð¼ (2.0 Ñ.)..." if is_ru else "ÐÐ½ÑÐ¸Ð·Ð¾ÑÓ£ Ð¿ÐµÑ Ð°Ð· Ð´Ð°ÑÑÐ¾ÑÑÐ¸ Ð½Ð°Ð²Ð±Ð°ÑÓ£ (2.0 Ñ.)...",
+                "Ожидание перед следующим запросом (2.0 с.)..." if is_ru else "Интизорӣ пеш аз дархости навбатӣ (2.0 с.)...",
             )
             time.sleep(2.0)
         api_res = call_master_api(ff_uid)
@@ -820,22 +820,22 @@ def execute_like_order(
                 last_error = str(
                     api_res.get("message")
                     or (
-                        "ÐÐ°Ð¹ÐºÐ¸ Ð½Ðµ Ð¾ÑÐ¿ÑÐ°Ð²Ð»ÐµÐ½Ñ (Ð²Ð¾Ð·Ð¼Ð¾Ð¶Ð½Ð¾, Ð»Ð¸Ð¼Ð¸Ñ ID Ð½Ð° 24 ÑÐ°ÑÐ° Ð¸ÑÑÐµÑÐ¿Ð°Ð½)"
+                        "Лайки не отправлены (возможно, лимит ID на 24 часа исчерпан)"
                         if is_ru
-                        else "ÐÐ°Ð¹Ðº Ð·Ð°Ð´Ð° Ð½Ð°ÑÑÐ´ (ÑÒ³ÑÐ¸Ð¼Ð¾Ð» Ð»Ð¸Ð¼Ð¸ÑÐ¸ 24 ÑÐ¾Ð°ÑÐ°Ð¸ ID Ð¿ÑÑ Ð°ÑÑ)"
+                        else "Лайк зада нашуд (эҳтимол лимити 24 соатаи ID пур аст)"
                     )
                 )
         else:
             last_error = str(
                 api_res.get("error")
                 if isinstance(api_res, dict)
-                else ("Ð¡ÐµÑÐ²ÐµÑ Ð½Ðµ Ð¾ÑÐ²ÐµÑÐ¸Ð»" if is_ru else "Ð¡ÐµÑÐ²ÐµÑ Ò·Ð°Ð²Ð¾Ð± Ð½Ð°Ð´Ð¾Ð´")
+                else ("Сервер не ответил" if is_ru else "Сервер ҷавоб надод")
             )
 
     progress_msg_id = _update_progress(
         progress_msg_id,
         100,
-        "ÐÐ¾ÑÐ¾Ð²Ð¾! Ð ÐµÐ·ÑÐ»ÑÑÐ°Ñ ÑÑÐ¾ÑÐ¼Ð¸ÑÐ¾Ð²Ð°Ð½." if is_ru else "ÐÐ½Ò·Ð¾Ð¼ ÑÑÑ! ÐÐ°ÑÐ¸Ò·Ð° Ð¾Ð¼Ð¾Ð´Ð° ÑÑÐ´.",
+        "Готово! Результат сформирован." if is_ru else "Анҷом ёфт! Натиҷа омода шуд.",
     )
     if progress_msg_id:
         delete_message(chat_id, progress_msg_id)
@@ -876,47 +876,47 @@ def execute_like_order(
             new_tot = int(user.get("limit_total", 0))
 
             if is_ru:
-                name_line = f"ð¤ ÐÐ¸Ðº: <b>{player_nickname}</b>\n" if player_nickname else ""
-                region_line = f"ð Ð ÐµÐ³Ð¸Ð¾Ð½: <b>{player_region}</b>\n"
-                before_line = f"ð ÐÑÐ»Ð¾ Ð»Ð°Ð¹ÐºÐ¾Ð²: <b>{first_before}</b>\n" if first_before is not None else ""
-                after_line = f"ð Ð¡ÑÐ°Ð»Ð¾ Ð»Ð°Ð¹ÐºÐ¾Ð²: <b>{last_after}</b>\n" if last_after is not None else ""
+                name_line = f"👤 Ник: <b>{player_nickname}</b>\n" if player_nickname else ""
+                region_line = f"🌍 Регион: <b>{player_region}</b>\n"
+                before_line = f"📉 Было лайков: <b>{first_before}</b>\n" if first_before is not None else ""
+                after_line = f"📈 Стало лайков: <b>{last_after}</b>\n" if last_after is not None else ""
                 send_message(
                     chat_id,
-                    f"â <b>ÐÐ²ÑÐ¾-Ð»Ð°Ð¹ÐºÐ¸ Ð°ÐºÑÐ¸Ð²Ð¸ÑÐ¾Ð²Ð°Ð½Ñ!</b>\n"
-                    f"ð UID: <code>{ff_uid}</code>\n"
+                    f"✅ <b>Авто-лайки активированы!</b>\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
                     f"{name_line}"
                     f"{region_line}"
                     f"{before_line}"
                     f"{after_line}"
-                    f"â¤ï¸ ÐÑÐ¿ÑÐ°Ð²Ð»ÐµÐ½Ð¾ ÑÐµÐ³Ð¾Ð´Ð½Ñ: <b>+{total_likes_given}</b> Ð»Ð°Ð¹ÐºÐ¾Ð² (Ð²ÑÐµÐ³Ð¾ Ð¿Ð°ÐºÐµÑ: <b>{likes}</b> Ð»Ð°Ð¹ÐºÐ¾Ð²)\n"
-                    f"ð Ð­ÑÐ¾Ñ ID Ð±ÑÐ´ÐµÑ ÐµÐ¶ÐµÐ´Ð½ÐµÐ²Ð½Ð¾ Ð² <b>{time_str}</b> Ð°Ð²ÑÐ¾Ð¼Ð°ÑÐ¸ÑÐµÑÐºÐ¸ Ð¿Ð¾Ð»ÑÑÐ°ÑÑ <b>200 Ð»Ð°Ð¹ÐºÐ¾Ð²</b> (Ð² ÑÐµÑÐµÐ½Ð¸Ðµ <b>{total_days}</b> Ð´Ð½. Ð´Ð¾ Ð·Ð°Ð²ÐµÑÑÐµÐ½Ð¸Ñ Ð¿Ð°ÐºÐµÑÐ° <b>{likes}</b> Ð»Ð°Ð¹ÐºÐ¾Ð²).\n"
-                    f"â³ ÐÑÑÐ°Ð»Ð¾ÑÑ Ð´Ð½ÐµÐ¹ Ð°Ð²ÑÐ¾-Ð»Ð°Ð¹ÐºÐ¾Ð²: <b>{rem_days}</b> Ð´Ð½.\n"
-                    f"ð¸ Ð¡Ð¿Ð¸ÑÐ°Ð½Ð¾: <b>{price:.2f} Ñ.</b> (ÑÐ¿Ð¸ÑÐ°Ð½Ð¾ Ð»Ð¸Ð¼Ð¸ÑÐ°: <b>{needed_reqs}</b>)\n"
-                    f"ð³ ÐÑÑÐ°ÑÐ¾Ðº Ð±Ð°Ð»Ð°Ð½ÑÐ°: <b>{user['balance']:.2f} Ñ.</b>\n"
-                    f"ð ÐÑÑÐ°ÑÐ¾Ðº Ð»Ð¸Ð¼Ð¸ÑÐ°: <b>{new_rem}</b> / {new_tot}\n\n"
-                    f"ð <i>ÐÑÐ¸Ð³Ð»Ð°ÑÐ°Ð¹ÑÐµ Ð´ÑÑÐ·ÐµÐ¹ Ð¸ Ð¿Ð¾Ð»ÑÑÐ°Ð¹ÑÐµ Ð±ÐµÑÐ¿Ð»Ð°ÑÐ½ÑÐµ Ð»Ð°Ð¹ÐºÐ¸ -> ÑÐ°Ð·Ð´ÐµÐ» ð¥ Ð ÐµÑÐµÑÐ°Ð»!</i>",
+                    f"❤️ Отправлено сегодня: <b>+{total_likes_given}</b> лайков (всего пакет: <b>{likes}</b> лайков)\n"
+                    f"🔄 Этот ID будет ежедневно в <b>{time_str}</b> автоматически получать <b>200 лайков</b> (в течение <b>{total_days}</b> дн. до завершения пакета <b>{likes}</b> лайков).\n"
+                    f"⏳ Осталось дней авто-лайков: <b>{rem_days}</b> дн.\n"
+                    f"💸 Списано: <b>{price:.2f} с.</b> (списано лимита: <b>{needed_reqs}</b>)\n"
+                    f"💳 Остаток баланса: <b>{user['balance']:.2f} с.</b>\n"
+                    f"📉 Остаток лимита: <b>{new_rem}</b> / {new_tot}\n\n"
+                    f"🎁 <i>Приглашайте друзей и получайте бесплатные лайки -> раздел 👥 Реферал!</i>",
                     main_kb,
                 )
             else:
-                name_line = f"ð¤ ÐÐ¾Ð¼: <b>{player_nickname}</b>\n" if player_nickname else ""
-                region_line = f"ð Ð ÐµÐ³Ð¸Ð¾Ð½: <b>{player_region}</b>\n"
-                before_line = f"ð ÐÐµÑ Ð°Ð· Ð»Ð°Ð¹Ðº Ð±ÑÐ´: <b>{first_before}</b>\n" if first_before is not None else ""
-                after_line = f"ð ÐÐ°ÑÐ´ Ð°Ð· Ð»Ð°Ð¹Ðº ÑÑÐ´: <b>{last_after}</b>\n" if last_after is not None else ""
+                name_line = f"👤 Ном: <b>{player_nickname}</b>\n" if player_nickname else ""
+                region_line = f"🌍 Регион: <b>{player_region}</b>\n"
+                before_line = f"📉 Пеш аз лайк буд: <b>{first_before}</b>\n" if first_before is not None else ""
+                after_line = f"📈 Баъд аз лайк шуд: <b>{last_after}</b>\n" if last_after is not None else ""
                 send_message(
                     chat_id,
-                    f"â <b>ÐÐ²ÑÐ¾-Ð»Ð°Ð¹Ðº ÑÐ°ÑÐ¾Ð» ÑÑÐ´!</b>\n"
-                    f"ð UID: <code>{ff_uid}</code>\n"
+                    f"✅ <b>Авто-лайк фаъол шуд!</b>\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
                     f"{name_line}"
                     f"{region_line}"
                     f"{before_line}"
                     f"{after_line}"
-                    f"â¤ï¸ ÐÐ¼ÑÓ¯Ð· ÑÐ°ÑÑ: <b>+{total_likes_given}</b> Ð»Ð°Ð¹Ðº (Ò³Ð°Ð¼Ð°Ð³Ó£ Ð±Ð°ÑÑÐ°: <b>{likes}</b> Ð»Ð°Ð¹Ðº)\n"
-                    f"ð ÐÐ½ ID Ò³Ð°Ñ ÑÓ¯Ð· ÑÐ¾Ð°ÑÐ¸ <b>{time_str}</b> ÑÑÐ´ÐºÐ¾Ñ <b>200 Ð»Ð°Ð¹Ðº</b> Ð¼ÐµÐ³Ð¸ÑÐ°Ð´ (Ð´Ð°Ñ Ð´Ð°Ð²Ð¾Ð¼Ð¸ <b>{total_days}</b> ÑÓ¯Ð· ÑÐ¾ ÑÐ°Ð¼Ð¾Ð¼ ÑÑÐ´Ð°Ð½Ð¸ <b>{likes}</b> Ð»Ð°Ð¹Ðº).\n"
-                    f"â³ Ð Ó¯Ð·Ò³Ð¾Ð¸ Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°Ð¸ Ð°Ð²ÑÐ¾-Ð»Ð°Ð¹Ðº: <b>{rem_days}</b> ÑÓ¯Ð·\n"
-                    f"ð¸ Ð¡Ð°ÑÑ ÑÑÐ´: <b>{price:.2f} Ñ.</b> (Ð»Ð¸Ð¼Ð¸ÑÐ¸ Ð³Ð¸ÑÐ¸ÑÑÐ°ÑÑÐ´Ð°: <b>{needed_reqs}</b>)\n"
-                    f"ð³ ÐÐ°Ð»Ð°Ð½ÑÐ¸ Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°: <b>{user['balance']:.2f} Ñ.</b>\n"
-                    f"ð ÐÐ¸Ð¼Ð¸ÑÐ¸ Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°: <b>{new_rem}</b> / {new_tot}\n\n"
-                    f"ð <i>ÐÓ¯ÑÑÐ¾Ð½ÑÐ¾ Ð´Ð°ÑÐ²Ð°Ñ ÐºÑÐ½ÐµÐ´ Ð²Ð° Ð»Ð°Ð¹ÐºÐ¸ ÑÐ¾Ð¹Ð³Ð¾Ð½ Ð³Ð¸ÑÐµÐ´ -> Ð±Ð°ÑÑÐ¸ ð¥ Ð ÐµÑÐµÑÐ°Ð»!</i>",
+                    f"❤️ Имрӯз рафт: <b>+{total_likes_given}</b> лайк (ҳамагӣ баста: <b>{likes}</b> лайк)\n"
+                    f"🔄 Ин ID ҳар рӯз соати <b>{time_str}</b> худкор <b>200 лайк</b> мегирад (дар давоми <b>{total_days}</b> рӯз то тамом шудани <b>{likes}</b> лайк).\n"
+                    f"⏳ Рӯзҳои боқимондаи авто-лайк: <b>{rem_days}</b> рӯз\n"
+                    f"💸 Сарф шуд: <b>{price:.2f} с.</b> (лимити гирифташуда: <b>{needed_reqs}</b>)\n"
+                    f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
+                    f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}\n\n"
+                    f"🎁 <i>Дӯстонро даъват кунед ва лайки ройгон гиред -> бахши 👥 Реферал!</i>",
                     main_kb,
                 )
         else:
@@ -931,62 +931,62 @@ def execute_like_order(
             new_tot = int(user.get("limit_total", 0))
 
             if is_ru:
-                name_line = f"ð¤ ÐÐ¸Ðº: <b>{player_nickname}</b>\n" if player_nickname else ""
-                region_line = f"ð Ð ÐµÐ³Ð¸Ð¾Ð½: <b>{player_region}</b>\n"
-                before_line = f"ð ÐÑÐ»Ð¾ Ð»Ð°Ð¹ÐºÐ¾Ð²: <b>{first_before}</b>\n" if first_before is not None else ""
-                after_line = f"ð Ð¡ÑÐ°Ð»Ð¾ Ð»Ð°Ð¹ÐºÐ¾Ð²: <b>{last_after}</b>\n" if last_after is not None else ""
+                name_line = f"👤 Ник: <b>{player_nickname}</b>\n" if player_nickname else ""
+                region_line = f"🌍 Регион: <b>{player_region}</b>\n"
+                before_line = f"📉 Было лайков: <b>{first_before}</b>\n" if first_before is not None else ""
+                after_line = f"📈 Стало лайков: <b>{last_after}</b>\n" if last_after is not None else ""
                 send_message(
                     chat_id,
-                    f"â <b>Ð ÐµÐ·ÑÐ»ÑÑÐ°Ñ Ð¾ÑÐ¿ÑÐ°Ð²ÐºÐ¸ Ð»Ð°Ð¹ÐºÐ¾Ð²!</b>\n"
-                    f"ð UID: <code>{ff_uid}</code>\n"
+                    f"✅ <b>Результат отправки лайков!</b>\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
                     f"{name_line}"
                     f"{region_line}"
                     f"{before_line}"
                     f"{after_line}"
-                    f"â¤ï¸ ÐÑÐ¿ÑÐ°Ð²Ð»ÐµÐ½Ð¾ Ð±Ð¾ÑÐ¾Ð¼: <b>+{total_likes_given}</b> Ð»Ð°Ð¹ÐºÐ¾Ð²\n"
-                    f"ð¸ Ð¡Ð¿Ð¸ÑÐ°Ð½Ð¾: <b>{actual_price:.2f} Ñ.</b>\n"
-                    f"ð³ ÐÑÑÐ°ÑÐ¾Ðº Ð±Ð°Ð»Ð°Ð½ÑÐ°: <b>{user['balance']:.2f} Ñ.</b>\n"
-                    f"ð ÐÑÑÐ°ÑÐ¾Ðº Ð»Ð¸Ð¼Ð¸ÑÐ°: <b>{new_rem}</b> / {new_tot}\n\n"
-                    f"ð <i>ÐÑÐ¸Ð³Ð»Ð°ÑÐ°Ð¹ÑÐµ Ð´ÑÑÐ·ÐµÐ¹ Ð¸ Ð¿Ð¾Ð»ÑÑÐ°Ð¹ÑÐµ Ð±ÐµÑÐ¿Ð»Ð°ÑÐ½ÑÐµ Ð»Ð°Ð¹ÐºÐ¸ -> ÑÐ°Ð·Ð´ÐµÐ» ð¥ Ð ÐµÑÐµÑÐ°Ð»!</i>",
+                    f"❤️ Отправлено ботом: <b>+{total_likes_given}</b> лайков\n"
+                    f"💸 Списано: <b>{actual_price:.2f} с.</b>\n"
+                    f"💳 Остаток баланса: <b>{user['balance']:.2f} с.</b>\n"
+                    f"📉 Остаток лимита: <b>{new_rem}</b> / {new_tot}\n\n"
+                    f"🎁 <i>Приглашайте друзей и получайте бесплатные лайки -> раздел 👥 Реферал!</i>",
                     main_kb,
                 )
             else:
-                name_line = f"ð¤ ÐÐ¾Ð¼: <b>{player_nickname}</b>\n" if player_nickname else ""
-                region_line = f"ð Ð ÐµÐ³Ð¸Ð¾Ð½: <b>{player_region}</b>\n"
-                before_line = f"ð ÐÐµÑ Ð°Ð· Ð»Ð°Ð¹Ðº Ð±ÑÐ´: <b>{first_before}</b>\n" if first_before is not None else ""
-                after_line = f"ð ÐÐ°ÑÐ´ Ð°Ð· Ð»Ð°Ð¹Ðº ÑÑÐ´: <b>{last_after}</b>\n" if last_after is not None else ""
+                name_line = f"👤 Ном: <b>{player_nickname}</b>\n" if player_nickname else ""
+                region_line = f"🌍 Регион: <b>{player_region}</b>\n"
+                before_line = f"📉 Пеш аз лайк буд: <b>{first_before}</b>\n" if first_before is not None else ""
+                after_line = f"📈 Баъд аз лайк шуд: <b>{last_after}</b>\n" if last_after is not None else ""
                 send_message(
                     chat_id,
-                    f"â <b>ÐÐ°ÑÐ¸Ò·Ð°Ð¸ Ð¸ÑÑÐ¾Ð»Ð¸ Ð»Ð°Ð¹Ðº!</b>\n"
-                    f"ð UID: <code>{ff_uid}</code>\n"
+                    f"✅ <b>Натиҷаи ирсоли лайк!</b>\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
                     f"{name_line}"
                     f"{region_line}"
                     f"{before_line}"
                     f"{after_line}"
-                    f"â¤ï¸ ÐÐ· Ð±Ð¾Ñ ÑÐ°ÑÑ: <b>+{total_likes_given}</b> Ð»Ð°Ð¹Ðº\n"
-                    f"ð¸ Ð¡Ð°ÑÑ ÑÑÐ´: <b>{actual_price:.2f} Ñ.</b>\n"
-                    f"ð³ ÐÐ°Ð»Ð°Ð½ÑÐ¸ Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°: <b>{user['balance']:.2f} Ñ.</b>\n"
-                    f"ð ÐÐ¸Ð¼Ð¸ÑÐ¸ Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°: <b>{new_rem}</b> / {new_tot}\n\n"
-                    f"ð <i>ÐÓ¯ÑÑÐ¾Ð½ÑÐ¾ Ð´Ð°ÑÐ²Ð°Ñ ÐºÑÐ½ÐµÐ´ Ð²Ð° Ð»Ð°Ð¹ÐºÐ¸ ÑÐ¾Ð¹Ð³Ð¾Ð½ Ð³Ð¸ÑÐµÐ´ -> Ð±Ð°ÑÑÐ¸ ð¥ Ð ÐµÑÐµÑÐ°Ð»!</i>",
+                    f"❤️ Аз бот рафт: <b>+{total_likes_given}</b> лайк\n"
+                    f"💸 Сарф шуд: <b>{actual_price:.2f} с.</b>\n"
+                    f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
+                    f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}\n\n"
+                    f"🎁 <i>Дӯстонро даъват кунед ва лайки ройгон гиред -> бахши 👥 Реферал!</i>",
                     main_kb,
                 )
     else:
         user["step"] = None
         save_state(state)
         if is_ru:
-            err_detail = f"\nÐÑÐ¸ÑÐ¸Ð½Ð°: <code>{last_error}</code>" if last_error else ""
+            err_detail = f"\nПричина: <code>{last_error}</code>" if last_error else ""
             send_message(
                 chat_id,
-                f"â ï¸ <b>ÐÐ°Ð¹ÐºÐ¸ Ð½Ðµ Ð¾ÑÐ¿ÑÐ°Ð²Ð»ÐµÐ½Ñ</b>{err_detail}\n"
-                "ð³ ÐÐ°Ñ Ð±Ð°Ð»Ð°Ð½Ñ Ð¸ Ð»Ð¸Ð¼Ð¸Ñ Ð½Ðµ ÑÐ¿Ð¸ÑÐ°Ð½Ñ (Ð¾ÑÑÐ°Ð»Ð¸ÑÑ Ð±ÐµÐ· Ð¸Ð·Ð¼ÐµÐ½ÐµÐ½Ð¸Ð¹).",
+                f"⚠️ <b>Лайки не отправлены</b>{err_detail}\n"
+                "💳 Ваш баланс и лимит не списаны (остались без изменений).",
                 main_kb,
             )
         else:
-            err_detail = f"\nÐ¡Ð°Ð±Ð°Ð±: <code>{last_error}</code>" if last_error else ""
+            err_detail = f"\nСабаб: <code>{last_error}</code>" if last_error else ""
             send_message(
                 chat_id,
-                f"â ï¸ <b>ÐÐ°Ð¹Ðº Ð¸ÑÑÐ¾Ð» Ð½Ð°ÑÑÐ´</b>{err_detail}\n"
-                "ð³ ÐÐ°Ð»Ð°Ð½Ñ Ð²Ð° Ð»Ð¸Ð¼Ð¸ÑÐ¸ ÑÑÐ¼Ð¾ Ð±ÐµÒ³ÑÐ´Ð° ÑÐ°ÑÑ Ð½Ð°ÑÑÐ´ (Ð±ÐµÑÐ°ÒÐ¹Ð¸Ñ Ð¼Ð¾Ð½Ð´).",
+                f"⚠️ <b>Лайк ирсол нашуд</b>{err_detail}\n"
+                "💳 Баланс ва лимити шумо беҳуда сарф нашуд (бетағйир монд).",
                 main_kb,
             )
 
@@ -1133,44 +1133,44 @@ def cron_autolike():
             processed += 1
 
             if is_ru:
-                name_line = f"ð¤ ÐÐ¸Ðº: <b>{nick_val}</b>\n" if nick_val else ""
-                before_line = f"ð ÐÑÐ»Ð¾ Ð»Ð°Ð¹ÐºÐ¾Ð²: <b>{b_val}</b>\n" if b_val is not None else ""
-                after_line = f"ð Ð¡ÑÐ°Ð»Ð¾ Ð»Ð°Ð¹ÐºÐ¾Ð²: <b>{a_val}</b>\n" if a_val is not None else ""
+                name_line = f"👤 Ник: <b>{nick_val}</b>\n" if nick_val else ""
+                before_line = f"📉 Было лайков: <b>{b_val}</b>\n" if b_val is not None else ""
+                after_line = f"📈 Стало лайков: <b>{a_val}</b>\n" if a_val is not None else ""
                 if rem_days > 0:
-                    status_line = f"ð Ð­ÑÐ¾Ñ ID ÐµÐ¶ÐµÐ´Ð½ÐµÐ²Ð½Ð¾ Ð² <b>{sched_time}</b> Ð°Ð²ÑÐ¾Ð¼Ð°ÑÐ¸ÑÐµÑÐºÐ¸ Ð¿Ð¾Ð»ÑÑÐ°ÐµÑ <b>200 Ð»Ð°Ð¹ÐºÐ¾Ð²</b> (Ð¾ÑÑÐ°Ð»Ð¾ÑÑ: <b>{rem_days}</b> Ð´Ð½.).\n"
+                    status_line = f"🔄 Этот ID ежедневно в <b>{sched_time}</b> автоматически получает <b>200 лайков</b> (осталось: <b>{rem_days}</b> дн.).\n"
                 else:
-                    status_line = f"ð <b>ÐÐ°ÐºÐµÑ Ð°Ð²ÑÐ¾-Ð»Ð°Ð¹ÐºÐ¾Ð² Ð½Ð° {pkg_likes} Ð»Ð°Ð¹ÐºÐ¾Ð² Ð¿Ð¾Ð»Ð½Ð¾ÑÑÑÑ Ð·Ð°Ð²ÐµÑÑÑÐ½!</b>\n"
+                    status_line = f"🏁 <b>Пакет авто-лайков на {pkg_likes} лайков полностью завершён!</b>\n"
 
                 send_message(
                     c_id,
-                    f"ð <b>ÐÐ¶ÐµÐ´Ð½ÐµÐ²Ð½ÑÐµ Ð°Ð²ÑÐ¾-Ð»Ð°Ð¹ÐºÐ¸ Ð²ÑÐ¿Ð¾Ð»Ð½ÐµÐ½Ñ!</b>\n"
-                    f"ð UID: <code>{ff_uid}</code>\n"
+                    f"🔄 <b>Ежедневные авто-лайки выполнены!</b>\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
                     f"{name_line}"
-                    f"ð Ð ÐµÐ³Ð¸Ð¾Ð½: <b>{reg_val}</b>\n"
+                    f"🌍 Регион: <b>{reg_val}</b>\n"
                     f"{before_line}"
                     f"{after_line}"
-                    f"â¤ï¸ ÐÑÐ¿ÑÐ°Ð²Ð»ÐµÐ½Ð¾ Ð±Ð¾ÑÐ¾Ð¼: <b>+{day_likes_sent}</b> Ð»Ð°Ð¹ÐºÐ¾Ð²\n"
+                    f"❤️ Отправлено ботом: <b>+{day_likes_sent}</b> лайков\n"
                     f"{status_line}",
                     build_main_keyboard(u_lang),
                 )
             else:
-                name_line = f"ð¤ ÐÐ¾Ð¼: <b>{nick_val}</b>\n" if nick_val else ""
-                before_line = f"ð ÐÐµÑ Ð°Ð· Ð»Ð°Ð¹Ðº Ð±ÑÐ´: <b>{b_val}</b>\n" if b_val is not None else ""
-                after_line = f"ð ÐÐ°ÑÐ´ Ð°Ð· Ð»Ð°Ð¹Ðº ÑÑÐ´: <b>{a_val}</b>\n" if a_val is not None else ""
+                name_line = f"👤 Ном: <b>{nick_val}</b>\n" if nick_val else ""
+                before_line = f"📉 Пеш аз лайк буд: <b>{b_val}</b>\n" if b_val is not None else ""
+                after_line = f"📈 Баъд аз лайк шуд: <b>{a_val}</b>\n" if a_val is not None else ""
                 if rem_days > 0:
-                    status_line = f"ð ÐÐ½ ID Ò³Ð°Ñ ÑÓ¯Ð· ÑÐ¾Ð°ÑÐ¸ <b>{sched_time}</b> ÑÑÐ´ÐºÐ¾Ñ <b>200 Ð»Ð°Ð¹Ðº</b> Ð¼ÐµÐ³Ð¸ÑÐ°Ð´ (Ð±Ð¾ÒÓ£ Ð¼Ð¾Ð½Ð´: <b>{rem_days}</b> ÑÓ¯Ð·).\n"
+                    status_line = f"🔄 Ин ID ҳар рӯз соати <b>{sched_time}</b> худкор <b>200 лайк</b> мегирад (боқӣ монд: <b>{rem_days}</b> рӯз).\n"
                 else:
-                    status_line = f"ð <b>ÐÐ°ÑÑÐ°Ð¸ {pkg_likes} Ð»Ð°Ð¹ÐºÐ¸ Ð°Ð²ÑÐ¾-Ð»Ð°Ð¹Ðº Ð±Ð° Ð¿ÑÑÑÐ°Ð³Ó£ ÑÐ°Ð¼Ð¾Ð¼ ÑÑÐ´!</b>\n"
+                    status_line = f"🏁 <b>Бастаи {pkg_likes} лайки авто-лайк ба пуррагӣ тамом шуд!</b>\n"
 
                 send_message(
                     c_id,
-                    f"ð <b>ÐÐ²ÑÐ¾-Ð»Ð°Ð¹ÐºÐ¸ Ò³Ð°ÑÑÓ¯Ð·Ð° Ð¸Ò·ÑÐ¾ ÑÑÐ´!</b>\n"
-                    f"ð UID: <code>{ff_uid}</code>\n"
+                    f"🔄 <b>Авто-лайки ҳаррӯза иҷро шуд!</b>\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
                     f"{name_line}"
-                    f"ð Ð ÐµÐ³Ð¸Ð¾Ð½: <b>{reg_val}</b>\n"
+                    f"🌍 Регион: <b>{reg_val}</b>\n"
                     f"{before_line}"
                     f"{after_line}"
-                    f"â¤ï¸ ÐÐ· Ð±Ð¾Ñ ÑÐ°ÑÑ: <b>+{day_likes_sent}</b> Ð»Ð°Ð¹Ðº\n"
+                    f"❤️ Аз бот рафт: <b>+{day_likes_sent}</b> лайк\n"
                     f"{status_line}",
                     build_main_keyboard(u_lang),
                 )
@@ -1247,11 +1247,11 @@ def webhook():
             user["step"] = "waiting_admin_message"
             save_state(state)
             msg = (
-                "ð§ <b>Ð¡Ð»ÑÐ¶Ð±Ð° Ð¿Ð¾Ð´Ð´ÐµÑÐ¶ÐºÐ¸ (Support)</b>\n"
-                "âï¸ ÐÐ°Ð¿Ð¸ÑÐ¸ÑÐµ Ð²Ð°Ñ Ð²Ð¾Ð¿ÑÐ¾Ñ Ð¸Ð»Ð¸ Ð¾Ð±ÑÐ°ÑÐµÐ½Ð¸Ðµ Ð¿ÑÑÐ¼Ð¾ Ð² ÑÑÐ¾Ñ ÑÐ°Ñ (Ð¼Ð¾Ð¶Ð½Ð¾ Ð¿ÑÐ¸ÐºÑÐµÐ¿Ð¸ÑÑ ÑÐ¾ÑÐ¾ Ð¸Ð»Ð¸ ÑÐºÑÐ¸Ð½ÑÐ¾Ñ):"
+                "🎧 <b>Служба поддержки (Support)</b>\n"
+                "✍️ Напишите ваш вопрос или обращение прямо в этот чат (можно прикрепить фото или скриншот):"
                 if is_ru
-                else "ð§ <b>ÐÐ°ÑÐºÐ°Ð·Ð¸ Ð´Ð°ÑÑÐ³Ð¸ÑÓ£ (Support)</b>\n"
-                "âï¸ Ð¡Ð°Ð²Ð¾Ð» Ñ Ð¼ÑÑÐ¾Ò·Ð¸Ð°ÑÐ¸ ÑÑÐ´ÑÐ¾ Ð´Ð°Ñ Ò³Ð°Ð¼Ð¸Ð½ ÑÐ°Ñ Ð½Ð°Ð²Ð¸ÑÐµÐ´ (Ð¼ÐµÑÐ°Ð²Ð¾Ð½ÐµÐ´ ÑÐ°ÑÐ¼ Ñ ÑÐºÑÐ¸Ð½ÑÐ¾Ñ Ò³Ð°Ð¼ ÑÐ¸ÑÐ¸ÑÑÐµÐ´):"
+                else "🎧 <b>Маркази дастгирӣ (Support)</b>\n"
+                "✍️ Савол ё муроҷиати худро дар ҳамин чат нависед (метавонед расм ё скриншот ҳам фиристед):"
             )
             edit_message(chat_id, cq_msg_id, msg, back_kb)
             return "ok", 200
@@ -1261,15 +1261,15 @@ def webhook():
             save_state(state)
             min_amt = int(MIN_TOPUP_AMOUNT) if MIN_TOPUP_AMOUNT.is_integer() else MIN_TOPUP_AMOUNT
             msg = (
-                f"ð° <b>ÐÐ¾Ð¿Ð¾Ð»Ð½ÐµÐ½Ð¸Ðµ Ð±Ð°Ð»Ð°Ð½ÑÐ° Ð¸ Ð»Ð¸Ð¼Ð¸ÑÐ°</b>\n"
-                f"ÐÐ° ÐºÐ°ÐºÑÑ ÑÑÐ¼Ð¼Ñ Ð²Ñ ÑÐ¾ÑÐ¸ÑÐµ Ð¿Ð¾Ð¿Ð¾Ð»Ð½Ð¸ÑÑ Ð±Ð°Ð»Ð°Ð½Ñ?\n"
-                f"â¢ ÐÐ¸Ð½Ð¸Ð¼ÑÐ¼: <b>{min_amt} Ñ.</b> (1 Ñ. = 1 Ð»Ð¸Ð¼Ð¸Ñ = 100 Ð»Ð°Ð¹ÐºÐ¾Ð²)\n"
-                f"â¢ ÐÐ»Ñ ÐºÐ°Ð¶Ð´Ð¾Ð³Ð¾ Ð¿Ð¾Ð¿Ð¾Ð»Ð½ÐµÐ½Ð¸Ñ Ð²ÑÐ´Ð°ÑÑÑÑ ÑÐ½Ð¸ÐºÐ°Ð»ÑÐ½ÑÐ¹ ÐºÐ¾Ð´ <b>ÐÑÐ´ÐµÑÐ°</b>."
+                f"💰 <b>Пополнение баланса и лимита</b>\n"
+                f"На какую сумму вы хотите пополнить баланс?\n"
+                f"• Минимум: <b>{min_amt} с.</b> (1 с. = 1 лимит = 100 лайков)\n"
+                f"• Для каждого пополнения выдаётся уникальный код <b>Ордера</b>."
                 if is_ru
-                else f"ð° <b>ÐÑÑÐºÑÐ½Ð¸Ð¸ Ð±Ð°Ð»Ð°Ð½Ñ Ð²Ð° Ð»Ð¸Ð¼Ð¸Ñ</b>\n"
-                f"Ð§Ð°Ð½Ð´ ÑÐ¾Ð¼Ð¾Ð½Ó£ Ð¿ÑÑ Ð¼ÐµÐºÑÐ½ÐµÐ´?\n"
-                f"â¢ Ò²Ð°Ð´Ð´Ð¸ Ð°ÒÐ°Ð»: <b>{min_amt} Ñ.</b> (1 Ñ. = 1 Ð»Ð¸Ð¼Ð¸Ñ = 100 Ð»Ð°Ð¹Ðº)\n"
-                f"â¢ ÐÐ°ÑÐ¾Ð¸ Ò³Ð°Ñ Ð¿ÑÑÐºÑÐ½Ó£ ÑÐ°Ð¼Ð·Ð¸ Ð¼Ð°ÑÑÑÑÐ¸ <b>ÐÑÐ´ÐµÑ</b> Ð´Ð¾Ð´Ð° Ð¼ÐµÑÐ°Ð²Ð°Ð´."
+                else f"💰 <b>Пуркунии баланс ва лимит</b>\n"
+                f"Чанд сомонӣ пур мекунед?\n"
+                f"• Ҳадди ақал: <b>{min_amt} с.</b> (1 с. = 1 лимит = 100 лайк)\n"
+                f"• Барои ҳар пуркунӣ рамзи махсуси <b>Ордер</b> дода мешавад."
             )
             edit_message(chat_id, cq_msg_id, msg, back_kb)
             return "ok", 200
@@ -1282,13 +1282,13 @@ def webhook():
             user["step"] = "waiting_topup_receipt"
             save_state(state)
             msg = (
-                f"ð¸ <b>ÐÐ¾Ð¶Ð°Ð»ÑÐ¹ÑÑÐ°, Ð¾ÑÐ¿ÑÐ°Ð²ÑÑÐµ ÑÐµÐº!</b>\n"
-                f"ð§¾ ÐÐ¾Ð¼ÐµÑ ÐÑÐ´ÐµÑÐ°: <code>{order_code}</code>\n\n"
-                f"ÐÑÐ¿ÑÐ°Ð²ÑÑÐµ ÑÐ¾ÑÐ¾ Ð¸Ð»Ð¸ ÑÐºÑÐ¸Ð½ÑÐ¾Ñ ÑÐµÐºÐ° Ð¾Ð± Ð¾Ð¿Ð»Ð°ÑÐµ (Ñ Ð¾ÑÐ´ÐµÑÐ¾Ð¼ <code>{order_code}</code> Ð² ÐºÐ¾Ð¼Ð¼ÐµÐ½ÑÐ°ÑÐ¸Ð¸) Ð¿ÑÑÐ¼Ð¾ Ð² ÑÑÐ¾Ñ ÑÐ°Ñ."
+                f"📸 <b>Пожалуйста, отправьте чек!</b>\n"
+                f"🧾 Номер Ордера: <code>{order_code}</code>\n\n"
+                f"Отправьте фото или скриншот чека об оплате (с ордером <code>{order_code}</code> в комментарии) прямо в этот чат."
                 if is_ru
-                else f"ð¸ <b>ÐÑÑÑÐ°Ð½ ÑÐµÐºÑÐ¾ ÑÐ¸ÑÐ¸ÑÑÐµÐ´!</b>\n"
-                f"ð§¾ Ð Ð°ÒÐ°Ð¼Ð¸ ÐÑÐ´ÐµÑ: <code>{order_code}</code>\n\n"
-                f"ÐÐºÑ Ñ ÑÐºÑÐ¸Ð½ÑÐ¾ÑÐ¸ ÑÐµÐºÐ¸ Ð¿Ð°ÑÐ´Ð¾ÑÑÑÐ¾ (Ð±Ð¾ Ð¾ÑÐ´ÐµÑÐ¸ <code>{order_code}</code> Ð´Ð°Ñ ÐºÐ¾Ð¼Ð¼ÐµÐ½ÑÐ°ÑÐ¸Ð¹) Ð±Ð° Ò³Ð°Ð¼Ð¸Ð½ ÑÐ°Ñ ÑÐ°Ð²Ð¾Ð½ ÐºÑÐ½ÐµÐ´."
+                else f"📸 <b>Лутфан чекро фиристед!</b>\n"
+                f"🧾 Рақами Ордер: <code>{order_code}</code>\n\n"
+                f"Акс ё скриншоти чеки пардохтро (бо ордери <code>{order_code}</code> дар комментарий) ба ҳамин чат равон кунед."
             )
             edit_message(chat_id, cq_msg_id, msg, {"inline_keyboard": []})
             return "ok", 200
@@ -1297,17 +1297,17 @@ def webhook():
             user["step"] = "choosing_pack"
             save_state(state)
             msg = (
-                "ð¥ <b>ÐÑÐ¸ÑÐ¸Ð°Ð»ÑÐ½ÑÐµ Ð»Ð°Ð¹ÐºÐ¸ Free Fire</b>\n"
-                "â¡ <b>ÐÐ³Ð½Ð¾Ð²ÐµÐ½Ð½Ð¾ (200 Ð»Ð°Ð¹ÐºÐ¾Ð²):</b> Ð¿ÑÐ¸ÑÐ¾Ð´ÑÑ Ð½Ð° Ð¿ÑÐ¾ÑÐ¸Ð»Ñ Ð·Ð° 10 ÑÐµÐºÑÐ½Ð´\n"
-                "ð <b>ÐÐ²ÑÐ¾-Ð»Ð°Ð¹ÐºÐ¸ (400â40 000):</b> ÐºÐ°Ð¶Ð´ÑÐ¹ Ð´ÐµÐ½Ñ Ð² Ð½Ð°Ð·Ð½Ð°ÑÐµÐ½Ð½Ð¾Ðµ Ð²ÑÐµÐ¼Ñ Ð°Ð²ÑÐ¾Ð¼Ð°ÑÐ¸ÑÐµÑÐºÐ¸ Ð½Ð°ÑÐ¸ÑÐ»ÑÐµÑÑÑ Ð¿Ð¾ 200 Ð»Ð°Ð¹ÐºÐ¾Ð²!\n"
-                "â ï¸ ÐÐ° Ð¾Ð´Ð¸Ð½ UID Ð»Ð°Ð¹ÐºÐ¸ Ð¾ÑÐ¿ÑÐ°Ð²Ð»ÑÑÑÑÑ 1 ÑÐ°Ð· Ð² 24 ÑÐ°ÑÐ°.\n\n"
-                "ð ÐÑÐ±ÐµÑÐ¸ÑÐµ Ð½ÑÐ¶Ð½ÑÐ¹ Ð¿Ð°ÐºÐµÑ:"
+                "🔥 <b>Официальные лайки Free Fire</b>\n"
+                "⚡ <b>Мгновенно (200 лайков):</b> приходят на профиль за 10 секунд\n"
+                "🔄 <b>Авто-лайки (400–40 000):</b> каждый день в назначенное время автоматически начисляется по 200 лайков!\n"
+                "⚠️ На один UID лайки отправляются 1 раз в 24 часа.\n\n"
+                "👇 Выберите нужный пакет:"
                 if is_ru
-                else "ð¥ <b>ÐÐ°Ð¹ÐºÐ¸ ÑÐ°ÑÐ¼Ð¸Ð¸ Free Fire</b>\n"
-                "â¡ <b>Ð¯ÐºÐ±Ð¾ÑÐ° (200 Ð»Ð°Ð¹Ðº):</b> Ð´Ð°Ñ 10 ÑÐ¾Ð½Ð¸Ñ Ð±Ð° Ð¿ÑÐ¾ÑÐ¸Ð» Ð¼ÐµÑÐ°Ð²Ð°Ð´\n"
-                "ð <b>ÐÐ²ÑÐ¾-Ð»Ð°Ð¹Ðº (400â40 000):</b> Ò³Ð°Ñ ÑÓ¯Ð· ÑÐ¾Ð°ÑÐ¸ Ð¼ÑÐ°Ð¹ÑÐ½ 200 Ð»Ð°Ð¹Ðº ÑÑÐ´ÐºÐ¾Ñ Ð¼ÐµÑÐ°Ð²Ð°Ð´!\n"
-                "â ï¸ ÐÐ°ÑÐ¾Ð¸ Ò³Ð°Ñ UID Ð´Ð°Ñ 24 ÑÐ¾Ð°Ñ 1 Ð±Ð¾Ñ Ð·Ð°Ð´Ð° Ð¼ÐµÑÐ°Ð²Ð°Ð´.\n\n"
-                "ð ÐÐ°ÑÑÐ°Ð¸ Ð´Ð¸Ð»ÑÐ¾Ò³ÑÐ¾ Ð¸Ð½ÑÐ¸ÑÐ¾Ð± ÐºÑÐ½ÐµÐ´:"
+                else "🔥 <b>Лайки расмии Free Fire</b>\n"
+                "⚡ <b>Якбора (200 лайк):</b> дар 10 сония ба профил меравад\n"
+                "🔄 <b>Авто-лайк (400–40 000):</b> ҳар рӯз соати муайян 200 лайк худкор меравад!\n"
+                "⚠️ Барои ҳар UID дар 24 соат 1 бор зада мешавад.\n\n"
+                "👇 Бастаи дилхоҳро интихоб кунед:"
             )
             edit_message(chat_id, cq_msg_id, msg, build_like_menu_keyboard(lang))
             return "ok", 200
@@ -1327,11 +1327,11 @@ def webhook():
                 user["pending_reqs"] = pkg_reqs
                 save_state(state)
                 msg = (
-                    f"ð¦ ÐÐ°ÐºÐµÑ: <b>{selected_likes} Ð»Ð°Ð¹ÐºÐ¾Ð² ({pkg_price:.2f} Ñ.)</b>\n"
-                    f"ð ÐÐ²ÐµÐ´Ð¸ÑÐµ ID Ð¸Ð³ÑÐ¾ÐºÐ° Free Fire:"
+                    f"📦 Пакет: <b>{selected_likes} лайков ({pkg_price:.2f} с.)</b>\n"
+                    f"🆔 Введите ID игрока Free Fire:"
                     if is_ru
-                    else f"ð¦ ÐÐ°ÑÑÐ°: <b>{selected_likes} Ð»Ð°Ð¹Ðº ({pkg_price:.2f} Ñ.)</b>\n"
-                    f"ð ID-Ð¸ Free Fire-ÑÐ¾ Ð½Ð°Ð²Ð¸ÑÐµÐ´:"
+                    else f"📦 Баста: <b>{selected_likes} лайк ({pkg_price:.2f} с.)</b>\n"
+                    f"🆔 ID-и Free Fire-ро нависед:"
                 )
                 edit_message(chat_id, cq_msg_id, msg, back_kb)
             return "ok", 200
@@ -1340,13 +1340,13 @@ def webhook():
             rem = get_user_remaining_limit(user)
             tot = int(user.get("limit_total", 0))
             msg = (
-                f"ð³ <b>ÐÐ¾Ð¹ Ð±Ð°Ð»Ð°Ð½Ñ</b>\n"
-                f"ð° Ð¢ÐµÐºÑÑÐ¸Ð¹ Ð±Ð°Ð»Ð°Ð½Ñ: <b>{float(user.get('balance', 0.0)):.2f} Ñ.</b>\n"
-                f"ð ÐÐ°Ñ Ð¾ÑÑÐ°ÑÐ¾Ðº Ð»Ð¸Ð¼Ð¸ÑÐ°: <b>{rem}</b> / {tot}"
+                f"💳 <b>Мой баланс</b>\n"
+                f"💰 Текущий баланс: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
+                f"📊 Ваш остаток лимита: <b>{rem}</b> / {tot}"
                 if is_ru
-                else f"ð³ <b>ÐÐ°Ð»Ð°Ð½ÑÐ¸ Ð¼Ð°Ð½</b>\n"
-                f"ð° ÐÐ°Ð»Ð°Ð½ÑÐ¸ Ò·Ð¾ÑÓ£: <b>{float(user.get('balance', 0.0)):.2f} Ñ.</b>\n"
-                f"ð ÐÐ¸Ð¼Ð¸ÑÐ¸ Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°Ð¸ ÑÑÐ¼Ð¾: <b>{rem}</b> / {tot}"
+                else f"💳 <b>Баланси ман</b>\n"
+                f"💰 Баланси ҷорӣ: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
+                f"📊 Лимити боқимондаи шумо: <b>{rem}</b> / {tot}"
             )
             edit_message(chat_id, cq_msg_id, msg, main_kb)
             return "ok", 200
@@ -1365,50 +1365,50 @@ def webhook():
                 and int(j.get("remaining_days", 0)) > 0
             ]
             if user_jobs:
-                auto_lines = ["\nð <b>ÐÐºÑÐ¸Ð²Ð½ÑÐµ Ð°Ð²ÑÐ¾-Ð»Ð°Ð¹ÐºÐ¸:</b>" if is_ru else "\nð <b>ÐÐ²ÑÐ¾-Ð»Ð°Ð¹ÐºÒ³Ð¾Ð¸ ÑÐ°ÑÐ¾Ð»:</b>"]
+                auto_lines = ["\n🔄 <b>Активные авто-лайки:</b>" if is_ru else "\n🔄 <b>Авто-лайкҳои фаъол:</b>"]
                 for j in user_jobs:
                     j_uid = str(j.get("ff_uid", ""))
                     j_rem = int(j.get("remaining_days", 0))
                     j_pkg = int(j.get("package_likes", 0))
-                    j_time = str(j.get("schedule_time") or "â")
+                    j_time = str(j.get("schedule_time") or "—")
                     j_nick = str(j.get("nickname") or "")
                     nick_part = f" ({j_nick})" if j_nick else ""
                     if is_ru:
                         auto_lines.append(
-                            f"â¢ UID <code>{j_uid}</code>{nick_part} â Ð¿Ð°ÐºÐµÑ <b>{j_pkg}</b>, Ð²ÑÐµÐ¼Ñ <b>{j_time}</b>, Ð¾ÑÑÐ°Ð»Ð¾ÑÑ: <b>{j_rem}</b> Ð´Ð½."
+                            f"• UID <code>{j_uid}</code>{nick_part} — пакет <b>{j_pkg}</b>, время <b>{j_time}</b>, осталось: <b>{j_rem}</b> дн."
                         )
                     else:
                         auto_lines.append(
-                            f"â¢ UID <code>{j_uid}</code>{nick_part} â Ð±Ð°ÑÑÐ°Ð¸ <b>{j_pkg}</b>, ÑÐ¾Ð°ÑÐ¸ <b>{j_time}</b>, Ð¼Ð¾Ð½Ð´: <b>{j_rem}</b> ÑÓ¯Ð·"
+                            f"• UID <code>{j_uid}</code>{nick_part} — бастаи <b>{j_pkg}</b>, соати <b>{j_time}</b>, монд: <b>{j_rem}</b> рӯз"
                         )
                 auto_section = "\n".join(auto_lines)
             else:
                 auto_section = (
-                    "\nð ÐÐºÑÐ¸Ð²Ð½ÑÐµ Ð°Ð²ÑÐ¾-Ð»Ð°Ð¹ÐºÐ¸: <b>Ð½ÐµÑ</b>"
+                    "\n🔄 Активные авто-лайки: <b>нет</b>"
                     if is_ru
-                    else "\nð ÐÐ²ÑÐ¾-Ð»Ð°Ð¹ÐºÒ³Ð¾Ð¸ ÑÐ°ÑÐ¾Ð»: <b>Ð½ÐµÑÑ</b>"
+                    else "\n🔄 Авто-лайкҳои фаъол: <b>нест</b>"
                 )
 
             if is_ru:
                 msg = (
-                    f"ð¤ <b>ÐÐ¾Ð¹ Ð¿ÑÐ¾ÑÐ¸Ð»Ñ</b>\n"
-                    f"â¢ ÐÐ¼Ñ: <b>{first_name or 'ÐÐ¾Ð»ÑÐ·Ð¾Ð²Ð°ÑÐµÐ»Ñ'}</b>\n"
-                    f"â¢ ID: <code>{tg_user_id}</code>\n"
-                    f"â¢ ÐÐ°Ð»Ð°Ð½Ñ: <b>{float(user.get('balance', 0.0)):.2f} Ñ.</b>\n"
-                    f"â¢ ÐÐ¸Ð¼Ð¸Ñ: <b>{rem}</b> / {tot}\n"
-                    f"â¢ ÐÑÐ¿Ð¾Ð»Ð½ÐµÐ½Ð½ÑÑ Ð·Ð°ÐºÐ°Ð·Ð¾Ð²: <b>{orders_cnt}</b>\n"
-                    f"â¢ ÐÑÐ¸Ð³Ð»Ð°ÑÑÐ½Ð½ÑÑ Ð´ÑÑÐ·ÐµÐ¹: <b>{ref_cnt}</b> (Ð´Ð¾ÑÐ¾Ð´: <b>{ref_earn:.2f} Ñ.</b>)"
+                    f"👤 <b>Мой профиль</b>\n"
+                    f"• Имя: <b>{first_name or 'Пользователь'}</b>\n"
+                    f"• ID: <code>{tg_user_id}</code>\n"
+                    f"• Баланс: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
+                    f"• Лимит: <b>{rem}</b> / {tot}\n"
+                    f"• Выполненных заказов: <b>{orders_cnt}</b>\n"
+                    f"• Приглашённых друзей: <b>{ref_cnt}</b> (доход: <b>{ref_earn:.2f} с.</b>)"
                     f"{auto_section}"
                 )
             else:
                 msg = (
-                    f"ð¤ <b>ÐÑÐ¾ÑÐ¸Ð»Ð¸ Ð¼Ð°Ð½</b>\n"
-                    f"â¢ ÐÐ¾Ð¼: <b>{first_name or 'ÐÐ¾ÑÐ±Ð°Ñ'}</b>\n"
-                    f"â¢ ID: <code>{tg_user_id}</code>\n"
-                    f"â¢ ÐÐ°Ð»Ð°Ð½Ñ: <b>{float(user.get('balance', 0.0)):.2f} Ñ.</b>\n"
-                    f"â¢ ÐÐ¸Ð¼Ð¸Ñ: <b>{rem}</b> / {tot}\n"
-                    f"â¢ Ð¤Ð°ÑÐ¼Ð¾Ð¸ÑÒ³Ð¾Ð¸ Ð¸Ò·ÑÐ¾ÑÑÐ´Ð°: <b>{orders_cnt}</b>\n"
-                    f"â¢ ÐÓ¯ÑÑÐ¾Ð½Ð¸ Ð´Ð°ÑÐ²Ð°ÑÑÑÐ´Ð°: <b>{ref_cnt}</b> (Ð´Ð°ÑÐ¾Ð¼Ð°Ð´: <b>{ref_earn:.2f} Ñ.</b>)"
+                    f"👤 <b>Профили ман</b>\n"
+                    f"• Ном: <b>{first_name or 'Корбар'}</b>\n"
+                    f"• ID: <code>{tg_user_id}</code>\n"
+                    f"• Баланс: <b>{float(user.get('balance', 0.0)):.2f} с.</b>\n"
+                    f"• Лимит: <b>{rem}</b> / {tot}\n"
+                    f"• Фармоишҳои иҷрошуда: <b>{orders_cnt}</b>\n"
+                    f"• Дӯстони даъватшуда: <b>{ref_cnt}</b> (даромад: <b>{ref_earn:.2f} с.</b>)"
                     f"{auto_section}"
                 )
             edit_message(chat_id, cq_msg_id, msg, main_kb)
@@ -1423,50 +1423,50 @@ def webhook():
             if bot_uname:
                 ref_link = f"https://t.me/{bot_uname}?start={tg_user_id}"
                 share_text = (
-                    f"ð¥ ÐÐ¾Ð»ÑÑÐ°Ð¹ Ð±ÑÑÑÑÑÐµ Ð»Ð°Ð¹ÐºÐ¸ Free Fire Ð² {BOT_BRAND}! ÐÐµÑÐµÑÐ¾Ð´Ð¸ Ð¿Ð¾ ÑÑÑÐ»ÐºÐµ: {ref_link}"
+                    f"🔥 Получай быстрые лайки Free Fire в {BOT_BRAND}! Переходи по ссылке: {ref_link}"
                     if is_ru
-                    else f"ð¥ ÐÐ°Ñ {BOT_BRAND} Ð»Ð°Ð¹ÐºÐ¸ ÑÐ°Ð²ÑÐ¸Ð¸ Free Fire Ð³Ð¸Ñ! ÐÐ¾ Ð¸Ð½ Ð»Ð¸Ð½Ðº Ð´Ð°ÑÐ¾: {ref_link}"
+                    else f"🔥 Дар {BOT_BRAND} лайки фаврии Free Fire гир! Бо ин линк даро: {ref_link}"
                 )
                 share_url = f"https://t.me/share/url?url={quote(ref_link)}&text={quote(share_text)}"
                 ref_kb = {
                     "inline_keyboard": [
-                        [{"text": "ð¤ ÐÑÐ¿ÑÐ°Ð²Ð¸ÑÑ Ð´ÑÑÐ·ÑÑÐ¼" if is_ru else "ð¤ Ð¤Ð¸ÑÐ¸ÑÑÐ¾Ð´Ð°Ð½ Ð±Ð° Ð´Ó¯ÑÑÐ¾Ð½", "url": share_url}],
-                        [{"text": "â¬ï¸ ÐÐ°Ð·Ð°Ð´" if is_ru else "â¬ï¸ ÐÐ¾Ð·Ð³Ð°ÑÑ", "callback_data": "back_main"}],
+                        [{"text": "📤 Отправить друзьям" if is_ru else "📤 Фиристодан ба дӯстон", "url": share_url}],
+                        [{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}],
                     ]
                 }
                 link_block = (
-                    f"ð <b>ÐÐ°ÑÐ° Ð»Ð¸ÑÐ½Ð°Ñ ÑÑÑÐ»ÐºÐ° (Ð½Ð°Ð¶Ð¼Ð¸ÑÐµ, ÑÑÐ¾Ð±Ñ ÑÐºÐ¾Ð¿Ð¸ÑÐ¾Ð²Ð°ÑÑ):</b>\n<code>{ref_link}</code>"
+                    f"🔗 <b>Ваша личная ссылка (нажмите, чтобы скопировать):</b>\n<code>{ref_link}</code>"
                     if is_ru
-                    else f"ð <b>ÐÐ¸Ð½ÐºÐ¸ ÑÐ°ÑÑÐ¸Ð¸ ÑÑÐ¼Ð¾ (Ð±Ð°ÑÐ¾Ð¸ ÐºÐ¾Ð¿Ð¸Ñ Ð¿Ð°ÑÑ ÐºÑÐ½ÐµÐ´):</b>\n<code>{ref_link}</code>"
+                    else f"🔗 <b>Линки шахсии шумо (барои копия пахш кунед):</b>\n<code>{ref_link}</code>"
                 )
             else:
                 ref_kb = back_kb
                 link_block = (
-                    f"ð ÐÐ°Ñ ÐºÐ¾Ð´ Ð¿ÑÐ¸Ð³Ð»Ð°ÑÐµÐ½Ð¸Ñ: <code>/start {tg_user_id}</code>"
+                    f"🆔 Ваш код приглашения: <code>/start {tg_user_id}</code>"
                     if is_ru
-                    else f"ð Ð Ð°Ð¼Ð·Ð¸ Ð´Ð°ÑÐ²Ð°ÑÐ¸ ÑÑÐ¼Ð¾: <code>/start {tg_user_id}</code>"
+                    else f"🆔 Рамзи даъвати шумо: <code>/start {tg_user_id}</code>"
                 )
 
             if is_ru:
                 msg = (
-                    f"ð¥ <b>Ð ÐµÑÐµÑÐ°Ð»ÑÐ½Ð°Ñ Ð¿ÑÐ¾Ð³ÑÐ°Ð¼Ð¼Ð° {BOT_BRAND}</b>\n\n"
-                    f"ð ÐÑÐ¸Ð³Ð»Ð°ÑÐ°Ð¹ÑÐµ Ð´ÑÑÐ·ÐµÐ¹ Ð² Ð±Ð¾ÑÐ° Ð¸ Ð¿Ð¾Ð»ÑÑÐ°Ð¹ÑÐµ Ð²Ð¾Ð·Ð½Ð°Ð³ÑÐ°Ð¶Ð´ÐµÐ½Ð¸Ðµ:\n"
-                    f"â¢ ÐÐ° ÐºÐ°Ð¶Ð´Ð¾Ð³Ð¾ Ð½Ð¾Ð²Ð¾Ð³Ð¾ Ð´ÑÑÐ³Ð°: <b>+{REFERRAL_BONUS_SOMONI:.2f} Ñ.</b> Ð½Ð° Ð±Ð°Ð»Ð°Ð½Ñ!\n"
-                    f"â¢ Ð¡ ÐºÐ°Ð¶Ð´Ð¾Ð³Ð¾ Ð¿Ð¾Ð¿Ð¾Ð»Ð½ÐµÐ½Ð¸Ñ Ð±Ð°Ð»Ð°Ð½ÑÐ° Ð´ÑÑÐ³Ð°: <b>+{pct}%</b> Ð±Ð¾Ð½ÑÑ!\n\n"
-                    f"ð <b>ÐÐ°ÑÐ° ÑÑÐ°ÑÐ¸ÑÑÐ¸ÐºÐ°:</b>\n"
-                    f"â¢ ÐÑÐ¸Ð³Ð»Ð°ÑÐµÐ½Ð¾: <b>{ref_cnt}</b> ÑÐµÐ».\n"
-                    f"â¢ ÐÐ±ÑÐ¸Ð¹ Ð´Ð¾ÑÐ¾Ð´: <b>{ref_earn:.2f} Ñ.</b>\n\n"
+                    f"👥 <b>Реферальная программа {BOT_BRAND}</b>\n\n"
+                    f"🎁 Приглашайте друзей в бота и получайте вознаграждение:\n"
+                    f"• За каждого нового друга: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> на баланс!\n"
+                    f"• С каждого пополнения баланса друга: <b>+{pct}%</b> бонус!\n\n"
+                    f"📊 <b>Ваша статистика:</b>\n"
+                    f"• Приглашено: <b>{ref_cnt}</b> чел.\n"
+                    f"• Общий доход: <b>{ref_earn:.2f} с.</b>\n\n"
                     f"{link_block}"
                 )
             else:
                 msg = (
-                    f"ð¥ <b>ÐÐ°ÑÐ½Ð¾Ð¼Ð°Ð¸ ÑÐµÑÐµÑÐ°Ð»Ð¸Ð¸ {BOT_BRAND}</b>\n\n"
-                    f"ð ÐÓ¯ÑÑÐ¾Ð½Ð¸ ÑÑÐ´ÑÐ¾ Ð±Ð° Ð±Ð¾Ñ Ð´Ð°ÑÐ²Ð°Ñ ÐºÑÐ½ÐµÐ´ Ð²Ð° Ð¼ÑÐºÐ¾ÑÐ¾Ñ Ð³Ð¸ÑÐµÐ´:\n"
-                    f"â¢ ÐÐ°ÑÐ¾Ð¸ Ò³Ð°Ñ Ð´Ó¯ÑÑÐ¸ Ð½Ð°Ð²: <b>+{REFERRAL_BONUS_SOMONI:.2f} Ñ.</b> Ð±Ð° Ð±Ð°Ð»Ð°Ð½Ñ!\n"
-                    f"â¢ ÐÐ· Ò³Ð°Ñ Ð¿ÑÑÐºÑÐ½Ð¸Ð¸ Ð±Ð°Ð»Ð°Ð½ÑÐ¸ Ð´Ó¯ÑÑÐ°ÑÐ¾Ð½: <b>+{pct}%</b> Ð±Ð¾Ð½ÑÑ!\n\n"
-                    f"ð <b>ÐÐ¼Ð¾ÑÐ¸ ÑÑÐ¼Ð¾:</b>\n"
-                    f"â¢ ÐÐ°ÑÐ²Ð°ÑÑÑÐ´Ð°Ð³Ð¾Ð½: <b>{ref_cnt}</b> Ð½Ð°ÑÐ°Ñ\n"
-                    f"â¢ ÐÐ°ÑÐ¾Ð¼Ð°Ð´Ð¸ ÑÐ¼ÑÐ¼Ó£: <b>{ref_earn:.2f} Ñ.</b>\n\n"
+                    f"👥 <b>Барномаи рефералии {BOT_BRAND}</b>\n\n"
+                    f"🎁 Дӯстони худро ба бот даъват кунед ва мукофот гиред:\n"
+                    f"• Барои ҳар дӯсти нав: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ба баланс!\n"
+                    f"• Аз ҳар пуркунии баланси дӯстатон: <b>+{pct}%</b> бонус!\n\n"
+                    f"📊 <b>Омори шумо:</b>\n"
+                    f"• Даъватшудагон: <b>{ref_cnt}</b> нафар\n"
+                    f"• Даромади умумӣ: <b>{ref_earn:.2f} с.</b>\n\n"
                     f"{link_block}"
                 )
             edit_message(chat_id, cq_msg_id, msg, ref_kb)
@@ -1474,7 +1474,7 @@ def webhook():
 
         if data.startswith("confirm_topup_"):
             if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
-                send_message(chat_id, "â ÐÐ½ Ð°Ð¼Ð°Ð» ÑÐ°Ð½Ò³Ð¾ Ð±Ð°ÑÐ¾Ð¸ Ð°Ð´Ð¼Ð¸Ð½ Ð´Ð°ÑÑÑÐ°Ñ Ð°ÑÑ.", main_kb)
+                send_message(chat_id, "⛔ Ин амал танҳо барои админ дастрас аст.", main_kb)
                 return "ok", 200
             parts = data.split("_")
             if len(parts) >= 4 and parts[2].isdigit():
@@ -1503,25 +1503,25 @@ def webhook():
                     edit_message(
                         chat_id,
                         cq_msg_id,
-                        f"â Ð¢Ð°ÑÐ´Ð¸Ò ÑÑÐ´! ÐÐ° ÐºÐ¾ÑÐ±Ð°ÑÐ¸ <code>{target_uid_str}</code> <b>+{amt_val:.2f} Ñ.</b> (+<b>{add_l}</b> Ð»Ð¸Ð¼Ð¸Ñ) Ð³ÑÐ·Ð°ÑÐ¾Ð½Ð¸Ð´Ð° ÑÑÐ´.",
+                        f"✅ Тасдиқ шуд! Ба корбари <code>{target_uid_str}</code> <b>+{amt_val:.2f} с.</b> (+<b>{add_l}</b> лимит) гузаронида шуд.",
                         {"inline_keyboard": []},
                     )
                     if t_lang == "ru":
                         send_message(
                             int(target_uid_str),
-                            f"â <b>ÐÐ¿Ð»Ð°ÑÐ° Ð¿Ð¾Ð´ÑÐ²ÐµÑÐ¶Ð´ÐµÐ½Ð°!</b>\n"
-                            f"ð° ÐÐ° Ð²Ð°Ñ Ð±Ð°Ð»Ð°Ð½Ñ Ð·Ð°ÑÐ¸ÑÐ»ÐµÐ½Ð¾ <b>+{amt_val:.2f} Ñ.</b> Ð¸ <b>+{add_l}</b> Ð»Ð¸Ð¼Ð¸ÑÐ°.\n"
-                            f"ð³ Ð¢ÐµÐºÑÑÐ¸Ð¹ Ð±Ð°Ð»Ð°Ð½Ñ: <b>{new_b:.2f} Ñ.</b>\n"
-                            f"ð ÐÐ°Ñ Ð¾ÑÑÐ°ÑÐ¾Ðº Ð»Ð¸Ð¼Ð¸ÑÐ°: <b>{new_r}</b> / {new_t}",
+                            f"✅ <b>Оплата подтверждена!</b>\n"
+                            f"💰 На ваш баланс зачислено <b>+{amt_val:.2f} с.</b> и <b>+{add_l}</b> лимита.\n"
+                            f"💳 Текущий баланс: <b>{new_b:.2f} с.</b>\n"
+                            f"📊 Ваш остаток лимита: <b>{new_r}</b> / {new_t}",
                             build_main_keyboard(t_lang),
                         )
                     else:
                         send_message(
                             int(target_uid_str),
-                            f"â <b>ÐÑÐ»Ð°ÑÐ¾Ð½ Ð³ÑÐ·Ð°ÑÑ!</b>\n"
-                            f"ð° ÐÐ° Ð±Ð°Ð»Ð°Ð½ÑÐ°ÑÐ¾Ð½ <b>+{amt_val:.2f} Ñ.</b> Ð²Ð° Ð»Ð¸Ð¼Ð¸ÑÐ°ÑÐ¾Ð½ <b>+{add_l}</b> Ð¸Ð»Ð¾Ð²Ð° ÑÑÐ´.\n"
-                            f"ð³ ÐÐ°Ð»Ð°Ð½ÑÐ¸ ÐºÑÐ½ÑÐ½Ó£: <b>{new_b:.2f} Ñ.</b>\n"
-                            f"ð ÐÐ¸Ð¼Ð¸ÑÐ¸ Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°Ð¸ ÑÑÐ¼Ð¾: <b>{new_r}</b> / {new_t}",
+                            f"✅ <b>Пулатон гузашт!</b>\n"
+                            f"💰 Ба балансатон <b>+{amt_val:.2f} с.</b> ва лимитатон <b>+{add_l}</b> илова шуд.\n"
+                            f"💳 Баланси кунунӣ: <b>{new_b:.2f} с.</b>\n"
+                            f"📊 Лимити боқимондаи шумо: <b>{new_r}</b> / {new_t}",
                             build_main_keyboard(t_lang),
                         )
                     if ref_id_str and ref_bonus > 0:
@@ -1530,22 +1530,22 @@ def webhook():
                         if r_lang == "ru":
                             send_message(
                                 int(ref_id_str),
-                                f"ð <b>Ð ÐµÑÐµÑÐ°Ð»ÑÐ½ÑÐ¹ Ð±Ð¾Ð½ÑÑ!</b>\n"
-                                f"ÐÐ°Ñ Ð´ÑÑÐ³ (<code>{target_uid_str}</code>) Ð¿Ð¾Ð¿Ð¾Ð»Ð½Ð¸Ð» Ð±Ð°Ð»Ð°Ð½Ñ, Ð¸ Ð²Ð°Ð¼ Ð½Ð°ÑÐ¸ÑÐ»ÐµÐ½Ð¾ <b>+{ref_bonus:.2f} Ñ.</b>!",
+                                f"🎁 <b>Реферальный бонус!</b>\n"
+                                f"Ваш друг (<code>{target_uid_str}</code>) пополнил баланс, и вам начислено <b>+{ref_bonus:.2f} с.</b>!",
                                 build_main_keyboard(r_lang),
                             )
                         else:
                             send_message(
                                 int(ref_id_str),
-                                f"ð <b>ÐÐ¾Ð½ÑÑÐ¸ ÑÐµÑÐµÑÐ°Ð»Ó£!</b>\n"
-                                f"ÐÓ¯ÑÑÐ¸ ÑÑÐ¼Ð¾ (<code>{target_uid_str}</code>) Ð±Ð°Ð»Ð°Ð½ÑÐ°ÑÑÐ¾ Ð¿ÑÑ ÐºÐ°ÑÐ´ Ð²Ð° Ð±Ð° ÑÑÐ¼Ð¾ <b>+{ref_bonus:.2f} Ñ.</b> Ð³ÑÐ·Ð°ÑÑ!",
+                                f"🎁 <b>Бонуси рефералӣ!</b>\n"
+                                f"Дӯсти шумо (<code>{target_uid_str}</code>) балансашро пур кард ва ба шумо <b>+{ref_bonus:.2f} с.</b> гузашт!",
                                 build_main_keyboard(r_lang),
                             )
             return "ok", 200
 
         if data.startswith("reject_topup_"):
             if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
-                send_message(chat_id, "â ÐÐ½ Ð°Ð¼Ð°Ð» ÑÐ°Ð½Ò³Ð¾ Ð±Ð°ÑÐ¾Ð¸ Ð°Ð´Ð¼Ð¸Ð½ Ð´Ð°ÑÑÑÐ°Ñ Ð°ÑÑ.", main_kb)
+                send_message(chat_id, "⛔ Ин амал танҳо барои админ дастрас аст.", main_kb)
                 return "ok", 200
             target_uid_str = data.split("reject_topup_", 1)[1].strip()
             if target_uid_str.isdigit():
@@ -1559,21 +1559,21 @@ def webhook():
                 edit_message(
                     chat_id,
                     cq_msg_id,
-                    f"â ÐÐ°ÑÑÐ¾ÑÑÐ¸ Ð¿ÑÑÐºÑÐ½Ð¸Ð¸ ÐºÐ¾ÑÐ±Ð°ÑÐ¸ <code>{target_uid_str}</code> ÑÐ°Ð´ ÐºÐ°ÑÐ´Ð° ÑÑÐ´.",
+                    f"❌ Дархости пуркунии корбари <code>{target_uid_str}</code> рад карда шуд.",
                     {"inline_keyboard": []},
                 )
                 if t_lang == "ru":
                     send_message(
                         int(target_uid_str),
-                        "â <b>ÐÐ°ÑÐ²ÐºÐ° Ð½Ð° Ð¿Ð¾Ð¿Ð¾Ð»Ð½ÐµÐ½Ð¸Ðµ Ð±Ð°Ð»Ð°Ð½ÑÐ° Ð¾ÑÐºÐ»Ð¾Ð½ÐµÐ½Ð°.</b>\n"
-                        "ÐÐ¾Ð¶Ð°Ð»ÑÐ¹ÑÑÐ°, Ð¿ÑÐ¾Ð²ÐµÑÑÑÐµ ÑÑÐ¼Ð¼Ñ, Ð½Ð¾Ð¼ÐµÑ ÐºÐ°ÑÑÑ Ð¸Ð»Ð¸ Ð¾ÑÐ´ÐµÑ Ð¸ Ð¿Ð¾Ð¿ÑÐ¾Ð±ÑÐ¹ÑÐµ ÑÐ½Ð¾Ð²Ð° Ð¸Ð»Ð¸ Ð¾Ð±ÑÐ°ÑÐ¸ÑÐµÑÑ Ð² Support.",
+                        "❌ <b>Заявка на пополнение баланса отклонена.</b>\n"
+                        "Пожалуйста, проверьте сумму, номер карты или ордер и попробуйте снова или обратитесь в Support.",
                         build_main_keyboard(t_lang),
                     )
                 else:
                     send_message(
                         int(target_uid_str),
-                        "â <b>ÐÐ°ÑÑÐ¾ÑÑÐ¸ Ð¿ÑÑÐºÑÐ½Ð¸Ð¸ Ð±Ð°Ð»Ð°Ð½Ñ ÑÐ°Ð´ ÐºÐ°ÑÐ´Ð° ÑÑÐ´.</b>\n"
-                        "ÐÑÑÑÐ°Ð½ Ð¼Ð°Ð±Ð»Ð°Ò, ÑÐ°ÒÐ°Ð¼Ð¸ ÐºÐ¾ÑÑ Ñ Ð¾ÑÐ´ÐµÑÑÐ¾ ÑÐ°Ð½Ò·Ð¸Ð´Ð°, Ð´ÑÐ±Ð¾ÑÐ° ÐºÓ¯ÑÐ¸Ñ ÐºÑÐ½ÐµÐ´ Ñ Ð±Ð° Support Ð¼ÑÑÐ¾Ò·Ð¸Ð°Ñ Ð½Ð°Ð¼Ð¾ÐµÐ´.",
+                        "❌ <b>Дархости пуркунии баланс рад карда шуд.</b>\n"
+                        "Лутфан маблағ, рақами корт ё ордерро санҷида, дубора кӯшиш кунед ё ба Support муроҷиат намоед.",
                         build_main_keyboard(t_lang),
                     )
             return "ok", 200
@@ -1603,16 +1603,16 @@ def webhook():
 
     if text.startswith("/setlimit"):
         if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
-            send_message(chat_id, "â ÐÐ½ ÑÐ°ÑÐ¼Ð¾Ð½ ÑÐ°Ð½Ò³Ð¾ Ð±Ð°ÑÐ¾Ð¸ Ð°Ð´Ð¼Ð¸Ð½ Ð´Ð°ÑÑÑÐ°Ñ Ð°ÑÑ.", main_kb)
+            send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", main_kb)
             return "ok", 200
 
         parts = text.split()
         if len(parts) != 3 or not parts[2].isdigit():
             send_message(
                 chat_id,
-                "â ï¸ ÐÑÑÐ¸ÑÐ¾Ð´Ð°Ð¸ Ð´ÑÑÑÑÑ:\n"
+                "⚠️ Истифодаи дуруст:\n"
                 "<code>/setlimit CLIENT_7942_FF 50</code>\n"
-                "(ÐÐ°ÑÐ¾Ð¸ Ð±Ð°ÑÑÐ°Ð½Ð¸ Ð´Ð°ÑÑÑÐ°ÑÓ£: <code>/setlimit CLIENT_7942_FF 0</code>)",
+                "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code>)",
                 main_kb,
             )
             return "ok", 200
@@ -1631,50 +1631,50 @@ def webhook():
         host_url = request.host_url.rstrip("/")
         send_message(
             chat_id,
-            f"â <b>ÐÐ°Ð»Ð¸Ð´Ð¸ API ÑÐ°Ð½Ð·Ð¸Ð¼ ÑÑÐ´!</b>\n\n"
-            f"ð ÐÐ°Ð»Ð¸Ð´: <code>{c_key}</code>\n"
-            f"ð ÐÐ¸Ð¼Ð¸ÑÐ¸ Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°: <b>{new_limit}</b> (Ð¸ÑÑÐ¸ÑÐ¾Ð´Ð°ÑÑÐ´Ð°: {used_so_far})\n"
-            f"ð Ð¡ÑÑÐ¾ÒÐ° Ð±Ð°ÑÐ¾Ð¸ Ð±Ð¾ÑÐ¸ Ó¯:\n"
-            f"<code>{host_url}/reseller-api?key={c_key}&amp;uid=ID_ÐÐÐÓ¢</code>",
+            f"✅ <b>Калиди API танзим шуд!</b>\n\n"
+            f"🔑 Калид: <code>{c_key}</code>\n"
+            f"📊 Лимити боқимонда: <b>{new_limit}</b> (истифодашуда: {used_so_far})\n"
+            f"🔗 Суроға барои боти ӯ:\n"
+            f"<code>{host_url}/reseller-api?key={c_key}&amp;uid=ID_БОЗӢ</code>",
             main_kb,
         )
         return "ok", 200
 
     if text == "/listlimits":
         if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
-            send_message(chat_id, "â ÐÐ½ ÑÐ°ÑÐ¼Ð¾Ð½ ÑÐ°Ð½Ò³Ð¾ Ð±Ð°ÑÐ¾Ð¸ Ð°Ð´Ð¼Ð¸Ð½ Ð´Ð°ÑÑÑÐ°Ñ Ð°ÑÑ.", main_kb)
+            send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", main_kb)
             return "ok", 200
 
         api_clients = state.get("api_clients", {})
         if not api_clients:
             send_message(
                 chat_id,
-                "ð­ Ò²Ð¾Ð»Ð¾ ÑÐ³Ð¾Ð½ ÐºÐ°Ð»Ð¸Ð´Ð¸ API ÑÐ¾ÑÑÐ° Ð½Ð°ÑÑÐ´Ð°Ð°ÑÑ.\n"
-                "ÐÐ°ÑÐ¾Ð¸ ÑÐ¾ÑÑÐ°Ð½: <code>/setlimit CLIENT_7942_FF 50</code>",
+                "📭 Ҳоло ягон калиди API сохта нашудааст.\n"
+                "Барои сохтан: <code>/setlimit CLIENT_7942_FF 50</code>",
                 main_kb,
             )
             return "ok", 200
 
-        lines = ["ð <b>Ð Ó¯Ð¹ÑÐ°ÑÐ¸ ÐºÐ°Ð»Ð¸Ð´Ò³Ð¾Ð¸ API:</b>\n"]
+        lines = ["🔑 <b>Рӯйхати калидҳои API:</b>\n"]
         for k, info in api_clients.items():
             lim = int(info.get("limit", 0))
             usd = int(info.get("used", 0))
             rem = max(0, lim - usd)
-            lines.append(f"â¢ <code>{k}</code> â Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°: <b>{rem}</b> (Ð¸ÑÑÐ¸ÑÐ¾Ð´Ð°: {usd}/{lim})")
+            lines.append(f"• <code>{k}</code> — боқимонда: <b>{rem}</b> (истифода: {usd}/{lim})")
 
         send_message(chat_id, "\n".join(lines), main_kb)
         return "ok", 200
 
     if text.startswith("/addbal"):
         if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
-            send_message(chat_id, "â ÐÐ½ ÑÐ°ÑÐ¼Ð¾Ð½ ÑÐ°Ð½Ò³Ð¾ Ð±Ð°ÑÐ¾Ð¸ Ð°Ð´Ð¼Ð¸Ð½ Ð´Ð°ÑÑÑÐ°Ñ Ð°ÑÑ.", main_kb)
+            send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", main_kb)
             return "ok", 200
 
         parts = text.split()
         if len(parts) != 3 or not parts[1].isdigit():
             send_message(
                 chat_id,
-                "â ï¸ ÐÑÑÐ¸ÑÐ¾Ð´Ð°Ð¸ Ð´ÑÑÑÑÑ: <code>/addbal USER_ID 10</code>",
+                "⚠️ Истифодаи дуруст: <code>/addbal USER_ID 10</code>",
                 main_kb,
             )
             return "ok", 200
@@ -1683,11 +1683,11 @@ def webhook():
         try:
             amount = float(parts[2].replace(",", "."))
         except ValueError:
-            send_message(chat_id, "â ÐÐ°Ð±Ð»Ð°Ò Ð±Ð¾ÑÐ´ ÑÐ°ÒÐ°Ð¼ Ð±Ð¾ÑÐ°Ð´ (Ð¼Ð°ÑÐ°Ð»Ð°Ð½ <code>10</code> Ñ <code>5.5</code>).", main_kb)
+            send_message(chat_id, "❌ Маблағ бояд рақам бошад (масалан <code>10</code> ё <code>5.5</code>).", main_kb)
             return "ok", 200
 
         if amount <= 0:
-            send_message(chat_id, "â ÐÐ°Ð±Ð»Ð°Ò Ð±Ð¾ÑÐ´ Ð°Ð· 0 ÐºÐ°Ð»Ð¾Ð½ Ð±Ð¾ÑÐ°Ð´.", main_kb)
+            send_message(chat_id, "❌ Маблағ бояд аз 0 калон бошад.", main_kb)
             return "ok", 200
 
         target_user = get_user(state, int(target_uid))
@@ -1709,27 +1709,27 @@ def webhook():
 
         send_message(
             chat_id,
-            f"â ÐÐ°Ð»Ð°Ð½Ñ Ð²Ð° Ð»Ð¸Ð¼Ð¸ÑÐ¸ ÐºÐ¾ÑÐ±Ð°ÑÐ¸ <code>{target_uid}</code> Ð·Ð¸ÑÐ´ ÑÑÐ´!\n"
-            f"ð° ÐÐ»Ð¾Ð²Ð° ÑÑÐ´: <b>+{amount:.2f} Ñ.</b> (ÐÐ°Ð»Ð°Ð½ÑÐ¸ Ð½Ð°Ð²: <b>{new_bal:.2f} Ñ.</b>)\n"
-            f"ð ÐÐ¸Ð¼Ð¸Ñ: <b>+{added_limit}</b> (ÐÐ¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°: <b>{new_rem}</b> / {new_tot})",
+            f"✅ Баланс ва лимити корбари <code>{target_uid}</code> зиёд шуд!\n"
+            f"💰 Илова шуд: <b>+{amount:.2f} с.</b> (Баланси нав: <b>{new_bal:.2f} с.</b>)\n"
+            f"📊 Лимит: <b>+{added_limit}</b> (Боқимонда: <b>{new_rem}</b> / {new_tot})",
             main_kb,
         )
         if t_lang == "ru":
             send_message(
                 int(target_uid),
-                f"â <b>ÐÐ¿Ð»Ð°ÑÐ° Ð¿Ð¾Ð´ÑÐ²ÐµÑÐ¶Ð´ÐµÐ½Ð°!</b>\n"
-                f"ð° ÐÐ° Ð²Ð°Ñ Ð±Ð°Ð»Ð°Ð½Ñ Ð·Ð°ÑÐ¸ÑÐ»ÐµÐ½Ð¾ <b>+{amount:.2f} Ñ.</b> Ð¸ <b>+{added_limit}</b> Ð»Ð¸Ð¼Ð¸ÑÐ°.\n"
-                f"ð³ Ð¢ÐµÐºÑÑÐ¸Ð¹ Ð±Ð°Ð»Ð°Ð½Ñ: <b>{new_bal:.2f} Ñ.</b>\n"
-                f"ð ÐÐ°Ñ Ð¾ÑÑÐ°ÑÐ¾Ðº Ð»Ð¸Ð¼Ð¸ÑÐ°: <b>{new_rem}</b> / {new_t}",
+                f"✅ <b>Оплата подтверждена!</b>\n"
+                f"💰 На ваш баланс зачислено <b>+{amount:.2f} с.</b> и <b>+{added_limit}</b> лимита.\n"
+                f"💳 Текущий баланс: <b>{new_bal:.2f} с.</b>\n"
+                f"📊 Ваш остаток лимита: <b>{new_rem}</b> / {new_t}",
                 build_main_keyboard(t_lang),
             )
         else:
             send_message(
                 int(target_uid),
-                f"â <b>ÐÑÐ»Ð°ÑÐ¾Ð½ Ð³ÑÐ·Ð°ÑÑ!</b>\n"
-                f"ð° ÐÐ° Ð±Ð°Ð»Ð°Ð½ÑÐ°ÑÐ¾Ð½ <b>+{amount:.2f} Ñ.</b> Ð²Ð° Ð»Ð¸Ð¼Ð¸ÑÐ°ÑÐ¾Ð½ <b>+{added_limit}</b> Ð¸Ð»Ð¾Ð²Ð° ÑÑÐ´.\n"
-                f"ð³ ÐÐ°Ð»Ð°Ð½ÑÐ¸ ÐºÑÐ½ÑÐ½Ó£: <b>{new_bal:.2f} Ñ.</b>\n"
-                f"ð ÐÐ¸Ð¼Ð¸ÑÐ¸ Ð±Ð¾ÒÐ¸Ð¼Ð¾Ð½Ð´Ð°Ð¸ ÑÑÐ¼Ð¾: <b>{new_rem}</b> / {new_t}",
+                f"✅ <b>Пулатон гузашт!</b>\n"
+                f"💰 Ба балансатон <b>+{amount:.2f} с.</b> ва лимитатон <b>+{added_limit}</b> илова шуд.\n"
+                f"💳 Баланси кунунӣ: <b>{new_bal:.2f} с.</b>\n"
+                f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_t}",
                 build_main_keyboard(t_lang),
             )
         if ref_id_str and ref_bonus > 0:
@@ -1738,29 +1738,29 @@ def webhook():
             if r_lang == "ru":
                 send_message(
                     int(ref_id_str),
-                    f"ð <b>Ð ÐµÑÐµÑÐ°Ð»ÑÐ½ÑÐ¹ Ð±Ð¾Ð½ÑÑ!</b>\n"
-                    f"ÐÐ°Ñ Ð´ÑÑÐ³ (<code>{target_uid}</code>) Ð¿Ð¾Ð¿Ð¾Ð»Ð½Ð¸Ð» Ð±Ð°Ð»Ð°Ð½Ñ, Ð¸ Ð²Ð°Ð¼ Ð½Ð°ÑÐ¸ÑÐ»ÐµÐ½Ð¾ <b>+{ref_bonus:.2f} Ñ.</b>!",
+                    f"🎁 <b>Реферальный бонус!</b>\n"
+                    f"Ваш друг (<code>{target_uid}</code>) пополнил баланс, и вам начислено <b>+{ref_bonus:.2f} с.</b>!",
                     build_main_keyboard(r_lang),
                 )
             else:
                 send_message(
                     int(ref_id_str),
-                    f"ð <b>ÐÐ¾Ð½ÑÑÐ¸ ÑÐµÑÐµÑÐ°Ð»Ó£!</b>\n"
-                    f"ÐÓ¯ÑÑÐ¸ ÑÑÐ¼Ð¾ (<code>{target_uid}</code>) Ð±Ð°Ð»Ð°Ð½ÑÐ°ÑÑÐ¾ Ð¿ÑÑ ÐºÐ°ÑÐ´ Ð²Ð° Ð±Ð° ÑÑÐ¼Ð¾ <b>+{ref_bonus:.2f} Ñ.</b> Ð³ÑÐ·Ð°ÑÑ!",
+                    f"🎁 <b>Бонуси рефералӣ!</b>\n"
+                    f"Дӯсти шумо (<code>{target_uid}</code>) балансашро пур кард ва ба шумо <b>+{ref_bonus:.2f} с.</b> гузашт!",
                     build_main_keyboard(r_lang),
                 )
         return "ok", 200
 
     if text.startswith("/reply"):
         if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
-            send_message(chat_id, "â ÐÐ½ ÑÐ°ÑÐ¼Ð¾Ð½ ÑÐ°Ð½Ò³Ð¾ Ð±Ð°ÑÐ¾Ð¸ Ð°Ð´Ð¼Ð¸Ð½ Ð´Ð°ÑÑÑÐ°Ñ Ð°ÑÑ.", main_kb)
+            send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", main_kb)
             return "ok", 200
 
         parts = text.split(maxsplit=2)
         if len(parts) < 3 or not parts[1].isdigit():
             send_message(
                 chat_id,
-                "â ï¸ ÐÑÑÐ¸ÑÐ¾Ð´Ð°Ð¸ Ð´ÑÑÑÑÑ: <code>/reply USER_ID ÐÐ°ÑÐ½Ð¸ Ò·Ð°Ð²Ð¾Ð±</code>",
+                "⚠️ Истифодаи дуруст: <code>/reply USER_ID Матни ҷавоб</code>",
                 main_kb,
             )
             return "ok", 200
@@ -1770,14 +1770,14 @@ def webhook():
         t_user = get_user(state, target_uid)
         t_lang = norm_lang(t_user.get("lang", "tg"))
         header = (
-            f"ð© <b>ÐÑÐ²ÐµÑ Ð¾Ñ Support ({BOT_BRAND}):</b>\n\n{reply_text}"
+            f"📩 <b>Ответ от Support ({BOT_BRAND}):</b>\n\n{reply_text}"
             if t_lang == "ru"
-            else f"ð© <b>Ò¶Ð°Ð²Ð¾Ð± Ð°Ð· Support ({BOT_BRAND}):</b>\n\n{reply_text}"
+            else f"📩 <b>Ҷавоб аз Support ({BOT_BRAND}):</b>\n\n{reply_text}"
         )
         send_message(target_uid, header, build_main_keyboard(t_lang))
         send_message(
             chat_id,
-            f"â Ò¶Ð°Ð²Ð¾Ð±Ð¸ ÑÑÐ¼Ð¾ Ð±Ð° ÐºÐ¾ÑÐ±Ð°ÑÐ¸ <code>{target_uid}</code> ÑÐ¸ÑÐ¸ÑÑÐ¾Ð´Ð° ÑÑÐ´.",
+            f"✅ Ҷавоби шумо ба корбари <code>{target_uid}</code> фиристода шуд.",
             main_kb,
         )
         return "ok", 200
@@ -1815,19 +1815,19 @@ def webhook():
                 if inv_lang == "ru":
                     send_message(
                         int(ref_param),
-                        f"ð <b>ÐÐ¾Ð²ÑÐ¹ Ð´ÑÑÐ³ Ð¿ÐµÑÐµÑÑÐ» Ð¿Ð¾ Ð²Ð°ÑÐµÐ¹ ÑÑÑÐ»ÐºÐµ!</b>\n"
-                        f"ð¤ ÐÐ¾Ð»ÑÐ·Ð¾Ð²Ð°ÑÐµÐ»Ñ: <b>{first_name or 'ÐÐ¾Ð»ÑÐ·Ð¾Ð²Ð°ÑÐµÐ»Ñ'}</b> (<code>{tg_user_id}</code>)\n"
-                        f"ð° ÐÐ°ÑÐµ Ð²Ð¾Ð·Ð½Ð°Ð³ÑÐ°Ð¶Ð´ÐµÐ½Ð¸Ðµ: <b>+{REFERRAL_BONUS_SOMONI:.2f} Ñ.</b>\n"
-                        f"ð¥ ÐÑÐµÐ³Ð¾ Ð¿ÑÐ¸Ð³Ð»Ð°ÑÑÐ½Ð½ÑÑ: <b>{inviter['referrals_count']}</b>",
+                        f"🎉 <b>Новый друг перешёл по вашей ссылке!</b>\n"
+                        f"👤 Пользователь: <b>{first_name or 'Пользователь'}</b> (<code>{tg_user_id}</code>)\n"
+                        f"💰 Ваше вознаграждение: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b>\n"
+                        f"👥 Всего приглашённых: <b>{inviter['referrals_count']}</b>",
                         build_main_keyboard(inv_lang),
                     )
                 else:
                     send_message(
                         int(ref_param),
-                        f"ð <b>ÐÓ¯ÑÑÐ¸ Ð½Ð°Ð² Ð±Ð¾ Ð»Ð¸Ð½ÐºÐ¸ ÑÑÐ¼Ð¾ Ð²Ð¾ÑÐ¸Ð´ ÑÑÐ´!</b>\n"
-                        f"ð¤ ÐÐ¾ÑÐ±Ð°Ñ: <b>{first_name or 'ÐÐ¾ÑÐ±Ð°Ñ'}</b> (<code>{tg_user_id}</code>)\n"
-                        f"ð° ÐÑÐºÐ¾ÑÐ¾ÑÐ¸ ÑÑÐ¼Ð¾: <b>+{REFERRAL_BONUS_SOMONI:.2f} Ñ.</b>\n"
-                        f"ð¥ Ò²Ð°Ð¼Ð°Ð³Ó£ Ð´Ð°ÑÐ²Ð°ÑÑÑÐ´Ð°Ð³Ð¾Ð½: <b>{inviter['referrals_count']}</b>",
+                        f"🎉 <b>Дӯсти нав бо линки шумо ворид шуд!</b>\n"
+                        f"👤 Корбар: <b>{first_name or 'Корбар'}</b> (<code>{tg_user_id}</code>)\n"
+                        f"💰 Мукофоти шумо: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b>\n"
+                        f"👥 Ҳамагӣ даъватшудагон: <b>{inviter['referrals_count']}</b>",
                         build_main_keyboard(inv_lang),
                     )
         else:
@@ -1844,9 +1844,9 @@ def webhook():
     if user.get("step") == "waiting_admin_message":
         if not text and not has_media:
             msg = (
-                "â ÐÐ¾Ð¶Ð°Ð»ÑÐ¹ÑÑÐ°, Ð¾ÑÐ¿ÑÐ°Ð²ÑÑÐµ ÑÐµÐºÑÑÐ¾Ð²Ð¾Ðµ ÑÐ¾Ð¾Ð±ÑÐµÐ½Ð¸Ðµ Ð¸Ð»Ð¸ ÑÐ¾ÑÐ¾:"
+                "❌ Пожалуйста, отправьте текстовое сообщение или фото:"
                 if is_ru
-                else "â ÐÑÑÑÐ°Ð½ Ð¿Ð°ÑÐ¼Ð¸ Ð¼Ð°ÑÐ½Ó£ Ñ ÑÐ°ÑÐ¼ ÑÐ¸ÑÐ¸ÑÑÐµÐ´:"
+                else "❌ Лутфан паёми матнӣ ё расм фиристед:"
             )
             send_message(chat_id, msg, back_kb)
             return "ok", 200
@@ -1854,13 +1854,13 @@ def webhook():
         if ADMIN_ID and ADMIN_ID.isdigit():
             user_tag = f" (@{username})" if username else ""
             header = (
-                f"ð§ <b>ÐÑÑÐ¾Ò·Ð¸Ð°Ñ Ð±Ð° Support ({BOT_BRAND})</b>\n"
-                f"ð¤ ÐÐ¾ÑÐ±Ð°Ñ: {first_name}{user_tag}\n"
-                f"ð ID: <code>{tg_user_id}</code>\n"
-                f"ÐÐ°ÑÐ¾Ð¸ Ò·Ð°Ð²Ð¾Ð±: <code>/reply {tg_user_id} Ð¡Ð°Ð»Ð¾Ð¼!</code>"
+                f"🎧 <b>Муроҷиат ба Support ({BOT_BRAND})</b>\n"
+                f"👤 Корбар: {first_name}{user_tag}\n"
+                f"🆔 ID: <code>{tg_user_id}</code>\n"
+                f"Барои ҷавоб: <code>/reply {tg_user_id} Салом!</code>"
             )
             if text:
-                send_message(int(ADMIN_ID), f"{header}\n\nð¬ <b>ÐÐ°ÑÐ¼:</b>\n{text}", build_main_keyboard("tg"))
+                send_message(int(ADMIN_ID), f"{header}\n\n💬 <b>Паём:</b>\n{text}", build_main_keyboard("tg"))
             else:
                 send_message(int(ADMIN_ID), header, build_main_keyboard("tg"))
                 if message_id:
@@ -1869,9 +1869,9 @@ def webhook():
         user["step"] = None
         save_state(state)
         msg = (
-            "â ÐÐ°ÑÐµ Ð¾Ð±ÑÐ°ÑÐµÐ½Ð¸Ðµ Ð¾ÑÐ¿ÑÐ°Ð²Ð»ÐµÐ½Ð¾ Ð² Support! ÐÑ Ð¾ÑÐ²ÐµÑÐ¸Ð¼ Ð²Ð°Ð¼ Ð² Ð±Ð»Ð¸Ð¶Ð°Ð¹ÑÐµÐµ Ð²ÑÐµÐ¼Ñ."
+            "✅ Ваше обращение отправлено в Support! Мы ответим вам в ближайшее время."
             if is_ru
-            else "â ÐÑÑÐ¾Ò·Ð¸Ð°ÑÐ¸ ÑÑÐ¼Ð¾ Ð±Ð° Support ÑÐ¸ÑÐ¸ÑÑÐ¾Ð´Ð° ÑÑÐ´! ÐÐ°Ñ Ð½Ð°Ð·Ð´Ð¸ÐºÑÐ°ÑÐ¸Ð½ ÑÑÑÑÐ°Ñ Ò·Ð°Ð²Ð¾Ð± Ð¼ÐµÐ³Ð¸ÑÐµÐ´."
+            else "✅ Муроҷиати шумо ба Support фиристода шуд! Дар наздиктарин фурсат ҷавоб мегиред."
         )
         send_message(chat_id, msg, main_kb)
         return "ok", 200
@@ -1882,18 +1882,18 @@ def webhook():
             amount = float(text.replace(",", "."))
         except ValueError:
             msg = (
-                f"â ÐÐ²ÐµÐ´Ð¸ÑÐµ ÑÐ¾Ð»ÑÐºÐ¾ ÑÐ¸ÑÐ»Ð¾ (Ð¼Ð¸Ð½Ð¸Ð¼ÑÐ¼ {min_amt}):"
+                f"❌ Введите только число (минимум {min_amt}):"
                 if is_ru
-                else f"â Ð¢Ð°Ð½Ò³Ð¾ ÑÐ°ÒÐ°Ð¼ Ð²Ð¾ÑÐ¸Ð´ ÐºÑÐ½ÐµÐ´ (Ò³Ð°Ð´Ð´Ð¸ Ð°ÒÐ°Ð» {min_amt}):"
+                else f"❌ Танҳо рақам ворид кунед (ҳадди ақал {min_amt}):"
             )
             send_message(chat_id, msg, back_kb)
             return "ok", 200
 
         if amount < MIN_TOPUP_AMOUNT:
             msg = (
-                f"â ÐÐ²ÐµÐ´Ð¸ÑÐµ Ð¼Ð¸Ð½Ð¸Ð¼ÑÐ¼ <b>{min_amt}</b> ÑÐ¾Ð¼Ð¾Ð½Ð¸:"
+                f"❌ Введите минимум <b>{min_amt}</b> сомони:"
                 if is_ru
-                else f"â Ò²Ð°Ð´Ð´Ð¸ Ð°ÒÐ°Ð» <b>{min_amt}</b> ÑÐ¾Ð¼Ð¾Ð½Ó£ Ð²Ð¾ÑÐ¸Ð´ ÐºÑÐ½ÐµÐ´:"
+                else f"❌ Ҳадди ақал <b>{min_amt}</b> сомонӣ ворид кунед:"
             )
             send_message(chat_id, msg, back_kb)
             return "ok", 200
@@ -1907,23 +1907,23 @@ def webhook():
 
         if is_ru:
             caption_text = (
-                f"ð§¾ ÐÑÐ´ÐµÑ: <code>{order_code}</code>\n"
-                f"ð° Ð¡ÑÐ¼Ð¼Ð°: <b>{amount:.2f} Ñ.</b> (+<b>{added_lim}</b> Ð»Ð¸Ð¼Ð¸ÑÐ°)\n"
-                f"ð¦ {PAYMENT_BANK} (DC Next)\n"
-                f"ð¤ ÐÐ¾Ð»ÑÑÐ°ÑÐµÐ»Ñ: {PAYMENT_HOLDER}\n"
-                f"ð³ ÐÐ°ÑÑÐ° (Ð½Ð°Ð¶Ð¼Ð¸ÑÐµ, ÑÑÐ¾Ð±Ñ ÑÐºÐ¾Ð¿Ð¸ÑÐ¾Ð²Ð°ÑÑ):\n"
+                f"🧾 Ордер: <code>{order_code}</code>\n"
+                f"💰 Сумма: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимита)\n"
+                f"🏦 {PAYMENT_BANK} (DC Next)\n"
+                f"👤 Получатель: {PAYMENT_HOLDER}\n"
+                f"💳 Карта (нажмите, чтобы скопировать):\n"
                 f"<code>{PAYMENT_CARD}</code>\n\n"
-                f"â ï¸ ÐÑÐ¸ Ð¿ÐµÑÐµÐ²Ð¾Ð´Ðµ ÑÐºÐ°Ð¶Ð¸ÑÐµ Ð½Ð¾Ð¼ÐµÑ <b>ÐÑÐ´ÐµÑÐ°</b> (<code>{order_code}</code>) Ð² <b>ÐÐ¾Ð¼Ð¼ÐµÐ½ÑÐ°ÑÐ¸Ð¸</b> Ðº Ð¿Ð»Ð°ÑÐµÐ¶Ñ Ð¸ Ð¾ÑÐ¿ÑÐ°Ð²ÑÑÐµ ÑÐµÐº Ð² ÑÑÐ¾Ñ ÑÐ°Ñ ð¸"
+                f"⚠️ При переводе укажите номер <b>Ордера</b> (<code>{order_code}</code>) в <b>Комментарии</b> к платежу и отправьте чек в этот чат 📸"
             )
         else:
             caption_text = (
-                f"ð§¾ ÐÑÐ´ÐµÑ: <code>{order_code}</code>\n"
-                f"ð° ÐÐ°Ð±Ð»Ð°Ò: <b>{amount:.2f} Ñ.</b> (+<b>{added_lim}</b> Ð»Ð¸Ð¼Ð¸Ñ)\n"
-                f"ð¦ {PAYMENT_BANK} (DC Next)\n"
-                f"ð¤ Ð¡Ð¾Ò³Ð¸Ð±: {PAYMENT_HOLDER}\n"
-                f"ð³ ÐÐ¾ÑÑ (Ð±Ð°ÑÐ¾Ð¸ ÐºÐ¾Ð¿Ð¸Ñ Ð¿Ð°ÑÑ ÐºÑÐ½ÐµÐ´):\n"
+                f"🧾 Ордер: <code>{order_code}</code>\n"
+                f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
+                f"🏦 {PAYMENT_BANK} (DC Next)\n"
+                f"👤 Соҳиб: {PAYMENT_HOLDER}\n"
+                f"💳 Корт (барои копия пахш кунед):\n"
                 f"<code>{PAYMENT_CARD}</code>\n\n"
-                f"â ï¸ Ò²Ð°Ð½Ð³Ð¾Ð¼Ð¸ ÑÐ¸ÑÐ¸ÑÑÐ¾Ð´Ð°Ð½Ð¸ Ð¿ÑÐ» ÑÐ°ÒÐ°Ð¼Ð¸ <b>ÐÑÐ´ÐµÑ</b> (<code>{order_code}</code>)-ÑÐ¾ Ð´Ð°Ñ <b>ÐÐ¾Ð¼Ð¼ÐµÐ½ÑÐ°ÑÐ¸Ð¹ / Ð¨Ð°ÑÒ³</b>-Ð¸ ÑÐµÐº Ð½Ð°Ð²Ð¸ÑÐµÐ´ Ð²Ð° ÑÐµÐºÑÐ¾ Ð±Ð° Ò³Ð°Ð¼Ð¸Ð½ ÑÐ°Ñ ÑÐ¸ÑÐ¸ÑÑÐµÐ´ ð¸"
+                f"⚠️ Ҳангоми фиристодани пул рақами <b>Ордер</b> (<code>{order_code}</code>)-ро дар <b>Комментарий / Шарҳ</b>-и чек нависед ва чекро ба ҳамин чат фиристед 📸"
             )
         topup_kb = build_topup_keyboard(lang)
         if PAYMENT_GUIDE_PHOTO_URL:
@@ -1947,11 +1947,11 @@ def webhook():
                     "inline_keyboard": [
                         [
                             {
-                                "text": f"â Ð¢Ð°ÑÐ´Ð¸Ò (+{amount:g} Ñ.)",
+                                "text": f"✅ Тасдиқ (+{amount:g} с.)",
                                 "callback_data": f"confirm_topup_{tg_user_id}_{amount:g}",
                             },
                             {
-                                "text": "â Ð Ð°Ð´ ÐºÐ°ÑÐ´Ð°Ð½",
+                                "text": "❌ Рад кардан",
                                 "callback_data": f"reject_topup_{tg_user_id}",
                             },
                         ]
@@ -1959,11 +1959,11 @@ def webhook():
                 }
                 send_message(
                     int(ADMIN_ID),
-                    f"ð¥ <b>ÐÐ°ÑÑÐ¾ÑÑÐ¸ Ð¿ÑÑÐºÑÐ½Ð¸Ð¸ Ð±Ð°Ð»Ð°Ð½Ñ</b>\n"
-                    f"ð§¾ ÐÑÐ´ÐµÑ: <code>{order_code}</code>\n"
-                    f"ð¤ ÐÐ¾ÑÐ±Ð°Ñ: {first_name} (<code>{tg_user_id}</code>)\n"
-                    f"ð° ÐÐ°Ð±Ð»Ð°Ò: <b>{amount:.2f} Ñ.</b> (+<b>{added_lim}</b> Ð»Ð¸Ð¼Ð¸Ñ)\n"
-                    f"ÐÐ°ÑÐ¾Ð¸ ÑÐ°ÑÐ´Ð¸Ò: <code>/addbal {tg_user_id} {amount:g}</code>",
+                    f"📥 <b>Дархости пуркунии баланс</b>\n"
+                    f"🧾 Ордер: <code>{order_code}</code>\n"
+                    f"👤 Корбар: {first_name} (<code>{tg_user_id}</code>)\n"
+                    f"💰 Маблағ: <b>{amount:.2f} с.</b> (+<b>{added_lim}</b> лимит)\n"
+                    f"Барои тасдиқ: <code>/addbal {tg_user_id} {amount:g}</code>",
                     confirm_kb,
                 )
                 forward_message(int(ADMIN_ID), chat_id, message_id)
@@ -1971,22 +1971,22 @@ def webhook():
             user["step"] = None
             save_state(state)
             msg = (
-                f"â <b>ÐÐ°ÑÐ²ÐºÐ° Ð¿ÑÐ¸Ð½ÑÑÐ°!</b>\n"
-                f"ð§¾ ÐÐ¾Ð¼ÐµÑ ÐÑÐ´ÐµÑÐ°: <code>{order_code}</code>\n"
-                f"â³ Ð§ÐµÑÐµÐ· <b>5 Ð¼Ð¸Ð½ÑÑ</b> ÑÑÐµÐ´ÑÑÐ²Ð° Ð±ÑÐ´ÑÑ Ð·Ð°ÑÐ¸ÑÐ»ÐµÐ½Ñ Ð½Ð° Ð²Ð°Ñ Ð±Ð°Ð»Ð°Ð½Ñ."
+                f"✅ <b>Заявка принята!</b>\n"
+                f"🧾 Номер Ордера: <code>{order_code}</code>\n"
+                f"⏳ Через <b>5 минут</b> средства будут зачислены на ваш баланс."
                 if is_ru
-                else f"â <b>ÐÐ°ÑÑÐ¾ÑÑ ÑÐ°Ð±Ñ ÑÑÐ´!</b>\n"
-                f"ð§¾ Ð Ð°ÒÐ°Ð¼Ð¸ ÐÑÐ´ÐµÑ: <code>{order_code}</code>\n"
-                f"â³ ÐÐ°ÑÐ´ Ð°Ð· <b>5 Ð¼Ð¸Ð½ÑÑ</b> Ð¿ÑÐ» Ð±Ð° Ð±Ð°Ð»Ð°Ð½ÑÐ°ÑÐ¾Ð½ Ð³ÑÐ·Ð°ÑÐ¾Ð½Ð¸Ð´Ð° Ð¼ÐµÑÐ°Ð²Ð°Ð´."
+                else f"✅ <b>Дархост сабт шуд!</b>\n"
+                f"🧾 Рақами Ордер: <code>{order_code}</code>\n"
+                f"⏳ Баъд аз <b>5 минут</b> пул ба балансатон гузаронида мешавад."
             )
             send_message(chat_id, msg, {"inline_keyboard": []})
             return "ok", 200
 
         topup_kb = build_topup_keyboard(lang)
         msg = (
-            f"ð¸ ÐÐ¾Ð¶Ð°Ð»ÑÐ¹ÑÑÐ°, Ð¾ÑÐ¿ÑÐ°Ð²ÑÑÐµ ÑÐºÑÐ¸Ð½ÑÐ¾Ñ Ð¸Ð»Ð¸ ÑÐµÐº Ð¾Ð± Ð¾Ð¿Ð»Ð°ÑÐµ (Ñ Ð¾ÑÐ´ÐµÑÐ¾Ð¼ <code>{order_code}</code> Ð² ÐºÐ¾Ð¼Ð¼ÐµÐ½ÑÐ°ÑÐ¸Ð¸) Ð² ÑÑÐ¾Ñ ÑÐ°Ñ Ð¸Ð»Ð¸ Ð½Ð°Ð¶Ð¼Ð¸ÑÐµ <b>Â«â Ð¯ Ð¾Ð¿Ð»Ð°ÑÐ¸Ð»Â»</b>:"
+            f"📸 Пожалуйста, отправьте скриншот или чек об оплате (с ордером <code>{order_code}</code> в комментарии) в этот чат или нажмите <b>«✅ Я оплатил»</b>:"
             if is_ru
-            else f"ð¸ ÐÑÑÑÐ°Ð½ ÑÐºÑÐ¸Ð½ÑÐ¾Ñ Ñ ÑÐµÐºÐ¸ Ð¿Ð°ÑÐ´Ð¾ÑÑÑÐ¾ (Ð±Ð¾ Ð¾ÑÐ´ÐµÑÐ¸ <code>{order_code}</code> Ð´Ð°Ñ ÐºÐ¾Ð¼Ð¼ÐµÐ½ÑÐ°ÑÐ¸Ð¹) Ð±Ð° Ò³Ð°Ð¼Ð¸Ð½ ÑÐ°Ñ ÑÐ¸ÑÐ¸ÑÑÐµÐ´ Ñ <b>Â«â ÐÐ°ÑÐ´Ð¾ÑÑ ÐºÐ°ÑÐ´Ð°Ð¼Â»</b>-ÑÐ¾ Ð¿Ð°ÑÑ ÐºÑÐ½ÐµÐ´:"
+            else f"📸 Лутфан скриншот ё чеки пардохтро (бо ордери <code>{order_code}</code> дар комментарий) ба ҳамин чат фиристед ё <b>«✅ Пардохт кардам»</b>-ро пахш кунед:"
         )
         send_message(chat_id, msg, topup_kb)
         return "ok", 200
@@ -1994,9 +1994,9 @@ def webhook():
     if user.get("step") == "waiting_ff_uid":
         if not text.isdigit():
             msg = (
-                "â ID Free Fire Ð´Ð¾Ð»Ð¶ÐµÐ½ ÑÐ¾ÑÑÐ¾ÑÑÑ ÑÐ¾Ð»ÑÐºÐ¾ Ð¸Ð· ÑÐ¸ÑÑ. ÐÐ²ÐµÐ´Ð¸ÑÐµ Ð·Ð°Ð½Ð¾Ð²Ð¾:"
+                "❌ ID Free Fire должен состоять только из цифр. Введите заново:"
                 if is_ru
-                else "â ID-Ð¸ Free Fire Ð±Ð¾ÑÐ´ ÑÐ°ÒÐ°Ñ ÑÐ°ÒÐ°Ð¼ Ð±Ð¾ÑÐ°Ð´. ÐÑÐ±Ð¾ÑÐ° Ð½Ð°Ð²Ð¸ÑÐµÐ´:"
+                else "❌ ID-и Free Fire бояд фақат рақам бошад. Дубора нависед:"
             )
             send_message(chat_id, msg, back_kb)
             return "ok", 200

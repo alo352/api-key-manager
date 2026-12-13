@@ -830,36 +830,6 @@ def execute_like_order(
         send_message(chat_id, msg, main_kb)
         return
 
-    def _render_progress_bar(pct: int) -> str:
-        clamped = max(1, min(100, int(pct)))
-        filled = max(1, min(10, round(clamped / 10)))
-        return "▓" * filled + "░" * (10 - filled)
-
-    def _update_progress(msg_id: int | None, pct: int, stage_text: str) -> int | None:
-        bar = _render_progress_bar(pct)
-        title = "⏳ <b>Отправка лайков в Free Fire...</b>" if is_ru else "⏳ <b>Ирсоли лайк ба Free Fire...</b>"
-        prog_lbl = "📊 Прогресс:" if is_ru else "📊 Пешравӣ:"
-        body = (
-            f"{title}\n"
-            f"🆔 UID: <code>{ff_uid}</code>\n"
-            f"{prog_lbl} <b>{pct}%</b>\n"
-            f"<code>[{bar}]</code>\n"
-            f"🔄 {stage_text}"
-        )
-        if msg_id:
-            edit_message(chat_id, msg_id, body, {"inline_keyboard": []})
-            return msg_id
-        sent_res = send_message(chat_id, body, {"inline_keyboard": []})
-        if isinstance(sent_res, dict) and sent_res.get("ok"):
-            return sent_res.get("result", {}).get("message_id")
-        return None
-
-    progress_msg_id = _update_progress(
-        None,
-        35,
-        "Подключение к серверу и отправка лайков..." if is_ru else "Пайвастшавӣ ба сервер ва ирсоли лайк...",
-    )
-
     success_reqs = 0
     total_likes_given = 0
     first_before: int | None = None
@@ -871,8 +841,6 @@ def execute_like_order(
     target_reqs = 2 if is_autolike_package(likes) else max(1, needed_reqs)
 
     for req_idx in range(target_reqs):
-        if req_idx > 0:
-            time.sleep(1.0)
         api_res = call_master_api(ff_uid)
         if isinstance(api_res, dict) and "error" not in api_res:
             b_val = _extract_likes_before(api_res)
@@ -894,6 +862,8 @@ def execute_like_order(
                 total_likes_given += s_val
                 if first_before is not None and total_likes_given > 0:
                     last_after = first_before + total_likes_given
+                if s_val == 0 and req_idx == 0:
+                    break
             else:
                 last_error = str(
                     api_res.get("message")
@@ -903,20 +873,14 @@ def execute_like_order(
                         else "Лайк зада нашуд (эҳтимол лимити 24 соатаи ID пур аст)"
                     )
                 )
+                break
         else:
             last_error = str(
                 api_res.get("error")
                 if isinstance(api_res, dict)
                 else ("Сервер не ответил" if is_ru else "Сервер ҷавоб надод")
             )
-
-    progress_msg_id = _update_progress(
-        progress_msg_id,
-        100,
-        "Готово! Результат сформирован." if is_ru else "Анҷом ёфт! Натиҷа омода шуд.",
-    )
-    if progress_msg_id:
-        delete_message(chat_id, progress_msg_id)
+            break
 
     if success_reqs > 0 and total_likes_given > 0:
         uid_cds[str(ff_uid)] = now_ts

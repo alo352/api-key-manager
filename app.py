@@ -28,7 +28,7 @@ MASTER_API_URL = os.environ.get("MASTER_API_URL", LIKE_SERVER_URL).strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
-REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.50"))
+REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.30"))
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 
 PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
@@ -841,6 +841,8 @@ def execute_like_order(
     target_reqs = 2 if is_autolike_package(likes) else max(1, needed_reqs)
 
     for req_idx in range(target_reqs):
+        if req_idx > 0:
+            time.sleep(0.5)
         api_res = call_master_api(ff_uid)
         if isinstance(api_res, dict) and "error" not in api_res:
             b_val = _extract_likes_before(api_res)
@@ -857,29 +859,29 @@ def execute_like_order(
             if a_val is not None:
                 last_after = a_val
 
-            if s_val > 0 or b_val is not None or a_val is not None or str(api_res.get("status", "")).lower() in ("success", "ok"):
+            if s_val > 0:
                 success_reqs += 1
                 total_likes_given += s_val
-                if first_before is not None and total_likes_given > 0:
+                if first_before is not None:
                     last_after = first_before + total_likes_given
-                if s_val == 0 and req_idx == 0:
-                    break
             else:
-                last_error = str(
-                    api_res.get("message")
-                    or (
-                        "Лайки не отправлены (возможно, лимит ID на 24 часа исчерпан)"
-                        if is_ru
-                        else "Лайк зада нашуд (эҳтимол лимити 24 соатаи ID пур аст)"
+                if req_idx == 0:
+                    last_error = str(
+                        api_res.get("message")
+                        or (
+                            "Лайки не отправлены (возможно, лимит ID на 24 часа исчерпан)"
+                            if is_ru
+                            else "Лайк зада нашуд (эҳтимол лимити 24 соатаи ID пур аст)"
+                        )
                     )
-                )
                 break
         else:
-            last_error = str(
-                api_res.get("error")
-                if isinstance(api_res, dict)
-                else ("Сервер не ответил" if is_ru else "Сервер ҷавоб надод")
-            )
+            if req_idx == 0:
+                last_error = str(
+                    api_res.get("error")
+                    if isinstance(api_res, dict)
+                    else ("Сервер не ответил" if is_ru else "Сервер ҷавоб надод")
+                )
             break
 
     if success_reqs > 0 and total_likes_given > 0:
@@ -962,10 +964,13 @@ def execute_like_order(
                     main_kb,
                 )
         else:
-            charged_reqs = min(needed_reqs, max(success_reqs, target_reqs))
+            charged_reqs = min(needed_reqs, max(1, success_reqs))
             user["limit_used"] = int(user.get("limit_used", 0)) + charged_reqs
             state["reseller_used"] = int(state.get("reseller_used", 0)) + success_reqs
-            actual_price = price
+            if charged_reqs >= needed_reqs:
+                actual_price = price
+            else:
+                actual_price = round((charged_reqs / max(1, needed_reqs)) * price, 2)
             user["balance"] = round(max(0.0, balance - actual_price), 2)
             save_state(state)
 

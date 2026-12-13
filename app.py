@@ -4,6 +4,7 @@ import os
 import requests
 import datetime
 import time
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import quote
 from flask import Flask, jsonify, request
 
@@ -28,7 +29,7 @@ MASTER_API_URL = os.environ.get("MASTER_API_URL", LIKE_SERVER_URL).strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
-REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.30"))
+REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.50"))
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 
 PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
@@ -840,10 +841,14 @@ def execute_like_order(
 
     target_reqs = 2 if is_autolike_package(likes) else max(1, needed_reqs)
 
-    for req_idx in range(target_reqs):
-        if req_idx > 0:
-            time.sleep(0.5)
-        api_res = call_master_api(ff_uid)
+    if target_reqs == 1:
+        api_results = [call_master_api(ff_uid)]
+    else:
+        with ThreadPoolExecutor(max_workers=target_reqs) as executor:
+            futures = [executor.submit(call_master_api, ff_uid) for _ in range(target_reqs)]
+            api_results = [fut.result() for fut in futures]
+
+    for req_idx, api_res in enumerate(api_results):
         if isinstance(api_res, dict) and "error" not in api_res:
             b_val = _extract_likes_before(api_res)
             a_val = _extract_likes_after(api_res)
@@ -854,35 +859,34 @@ def execute_like_order(
                 player_nickname = nick_val
             player_region = _extract_player_region(api_res)
 
-            if first_before is None and b_val is not None:
+            if b_val is not None and (first_before is None or b_val < first_before):
                 first_before = b_val
-            if a_val is not None:
+            if a_val is not None and (last_after is None or a_val > last_after):
                 last_after = a_val
 
             if s_val > 0:
                 success_reqs += 1
                 total_likes_given += s_val
-                if first_before is not None:
-                    last_after = first_before + total_likes_given
-            else:
-                if req_idx == 0:
-                    last_error = str(
-                        api_res.get("message")
-                        or (
-                            "Лайки не отправлены (возможно, лимит ID на 24 часа исчерпан)"
-                            if is_ru
-                            else "Лайк зада нашуд (эҳтимол лимити 24 соатаи ID пур аст)"
-                        )
-                    )
-                break
-        else:
-            if req_idx == 0:
+            elif not last_error:
                 last_error = str(
-                    api_res.get("error")
-                    if isinstance(api_res, dict)
-                    else ("Сервер не ответил" if is_ru else "Сервер ҷавоб надод")
+                    api_res.get("message")
+                    or (
+                        "Лайки не отправлены (возможно, лимит ID на 24 часа исчерпан)"
+                        if is_ru
+                        else "Лайк зада нашуд (эҳтимол лимити 24 соатаи ID пур аст)"
+                    )
                 )
-            break
+        elif not last_error:
+            last_error = str(
+                api_res.get("error")
+                if isinstance(api_res, dict)
+                else ("Сервер не ответил" if is_ru else "Сервер ҷавоб надод")
+            )
+
+    if first_before is not None and total_likes_given > 0:
+        calc_after = first_before + total_likes_given
+        if last_after is None or calc_after > last_after:
+            last_after = calc_after
 
     if success_reqs > 0 and total_likes_given > 0:
         uid_cds[str(ff_uid)] = now_ts

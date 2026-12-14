@@ -35,9 +35,10 @@ REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
 PRICE_PER_100_LIKES = PRICE_PER_200_LIKES / 2.0
 DISCOUNT_MIN_LIKES = int(os.environ.get("DISCOUNT_MIN_LIKES", "800"))
-DISCOUNT_PERCENT = float(os.environ.get("DISCOUNT_PERCENT", "0.13"))
-HIGH_DISCOUNT_MIN_LIKES = int(os.environ.get("HIGH_DISCOUNT_MIN_LIKES", "20000"))
-HIGH_DISCOUNT_PERCENT = float(os.environ.get("HIGH_DISCOUNT_PERCENT", "0.35"))
+DISCOUNT_MAX_LIKES = int(os.environ.get("DISCOUNT_MAX_LIKES", "40000"))
+DISCOUNT_PERCENT = float(os.environ.get("DISCOUNT_PERCENT", "0.15"))
+HIGH_DISCOUNT_MIN_LIKES = int(os.environ.get("HIGH_DISCOUNT_MIN_LIKES", "999999999"))
+HIGH_DISCOUNT_PERCENT = float(os.environ.get("HIGH_DISCOUNT_PERCENT", "0.0"))
 
 INITIAL_USER_BALANCE = float(os.environ.get("INITIAL_USER_BALANCE", "0.0"))
 INITIAL_USER_LIMIT = int(os.environ.get("INITIAL_USER_LIMIT", "0"))
@@ -62,10 +63,10 @@ LIKE_PACKAGES = [
 ]
 
 # VIP LIKE: {daily_likes: [days, ...]}
-# 550 likes/day up to 10 days (1, 3, 5, 7, 10 days)
+# 600 likes/day up to 10 days (1, 3, 5, 7, 10 days)
 # 1200 likes/day up to 15 days (1, 3, 5, 7, 10, 15 days)
 VIP_LIKE_TIERS = {
-    550: [1, 3, 5, 7, 10],
+    600: [1, 3, 5, 7, 10],
     1200: [1, 3, 5, 7, 10, 15],
 }
 
@@ -108,7 +109,7 @@ def calc_package_price(likes: int) -> float:
     base_price = (int(likes) / 200.0) * PRICE_PER_200_LIKES
     if int(likes) >= HIGH_DISCOUNT_MIN_LIKES and HIGH_DISCOUNT_PERCENT > 0:
         return round(base_price * (1.0 - HIGH_DISCOUNT_PERCENT), 2)
-    if int(likes) >= DISCOUNT_MIN_LIKES and DISCOUNT_PERCENT > 0:
+    if DISCOUNT_MIN_LIKES <= int(likes) <= DISCOUNT_MAX_LIKES and DISCOUNT_PERCENT > 0:
         return round(base_price * (1.0 - DISCOUNT_PERCENT), 2)
     return round(base_price, 2)
 
@@ -130,10 +131,15 @@ def calc_autolike_days(likes: int) -> int:
 
 
 VIP_PRICE_MULTIPLIER = float(os.environ.get("VIP_PRICE_MULTIPLIER", "1.15"))
+VIP_600_1DAY_PRICE = float(os.environ.get("VIP_600_1DAY_PRICE", "8.00"))
 
 
 def calc_vip_price(daily_likes: int, days: int) -> float:
-    total_likes = int(daily_likes) * int(days)
+    d_likes = int(daily_likes)
+    n_days = int(days)
+    if d_likes == 600 and n_days == 1:
+        return round(VIP_600_1DAY_PRICE, 2)
+    total_likes = d_likes * n_days
     return round(calc_package_price(total_likes) * VIP_PRICE_MULTIPLIER, 2)
 
 
@@ -177,7 +183,7 @@ def get_rules_text(lang: str = "tg") -> str:
             f"📜 <b>Правила и условия использования {BOT_BRAND}:</b>\n\n"
             "1. <b>Лимит 24 часа:</b> На один ID Free Fire лайки отправляются только <b>1 раз в 24 часа</b>.\n"
             "2. <b>Проверка ID:</b> Вводите ID Free Fire внимательно; ответственность за ошибку несёт пользователь.\n"
-            "3. <b>Пакеты и лимит:</b> Доступны пакеты от <b>200 лайков (2.00 с.)</b> до <b>40000 лайков (260.00 с. со скидкой 35% от 20000 лайков; от 800 лайков — скидка 13%)</b>.\n"
+            "3. <b>Пакеты и лимит:</b> Доступны пакеты от <b>200 лайков (2.00 с.)</b> до <b>40000 лайков (от 800 до 40000 лайков — скидка 15%)</b>.\n"
             "4. <b>Пополнение баланса и лимита:</b> При пополнении баланса автоматически добавляется соответствующий лимит.\n"
             "5. <b>Возврат средств:</b> Средства за успешно выполненные заказы возврату не подлежат.\n"
             "6. <b>Безопасность и правила:</b> Спам, частые запросы или попытки злоупотребления приводят к блокировке доступа."
@@ -186,7 +192,7 @@ def get_rules_text(lang: str = "tg") -> str:
         f"📜 <b>Қоидаҳо ва шартҳои истифодаи {BOT_BRAND}:</b>\n\n"
         "1. <b>Маҳдудияти 24 соат:</b> Барои ҳар як ID-и Free Fire танҳо дар <b>24 соат як бор</b> лайк зада мешавад.\n"
         "2. <b>Санҷиши ID:</b> ID-и Free Fire-ро бодиққат ворид кунед; масъулияти хато бар дӯши корбар аст.\n"
-        "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (2.00 с.)</b> то <b>40000 лайк (260.00 с. бо 35% тахфиф аз 20000 лайк; аз 800 лайк 13% тахфиф)</b> пешниҳод мешаванд.\n"
+        "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (2.00 с.)</b> то <b>40000 лайк (аз 800 то 40000 лайк — 15% тахфиф)</b> пешниҳод мешаванд.\n"
         "4. <b>Пуркунии баланс ва лимит:</b> Ҳангоми пуркунии баланс ба таври худкор мувофиқи маблағ лимит низ илова мешавад.\n"
         "5. <b>Баргашти маблағ:</b> Маблағ барои фармоишҳои бомуваффақият иҷрошуда баргардонида намешавад.\n"
         "6. <b>Амният ва одоб:</b> Спам, дархостҳои пайдарпай ё кӯшиши сӯиистифода боиси баста шудани дастрасӣ мегардад."
@@ -787,7 +793,7 @@ def main_menu_text(first_name: str, tg_user_id: int, lang: str = "tg") -> str:
             f"🔥 <b>{BOT_BRAND}</b> — 100% официальные и быстрые лайки Free Fire!\n"
             f"Привет, <b>{clean_name}</b>! 🆔 <code>{tg_user_id}</code>\n\n"
             f"⚡ <b>200 лайков за 10 секунд</b> (всего {PRICE_PER_200_LIKES:.2f} с.)\n"
-            f"👑 <b>VIP LIKE:</b> <b>550 лайков/день</b> (до 10 дн.) и <b>1200 лайков/день</b> (до 15 дн.)!\n"
+            f"👑 <b>VIP LIKE:</b> <b>600 лайков/день</b> (до 10 дн.) и <b>1200 лайков/день</b> (до 15 дн.)!\n"
             f"🔄 <b>Авто-лайки (400–40 000):</b> каждый день лайки начисляются автоматически!\n"
             f"🎁 <b>Бонус:</b> Приглашайте друзей — получайте <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> и <b>{pct}%</b> от их пополнений!\n\n"
             f"👇 Выберите нужный раздел:"
@@ -796,7 +802,7 @@ def main_menu_text(first_name: str, tg_user_id: int, lang: str = "tg") -> str:
         f"🔥 <b>{BOT_BRAND}</b> — Лайки 100% расмӣ ва фаврии Free Fire!\n"
         f"Салом, <b>{clean_name}</b>! 🆔 <code>{tg_user_id}</code>\n\n"
         f"⚡ <b>200 лайк дар 10 сония</b> (ҳамагӣ {PRICE_PER_200_LIKES:.2f} с.)\n"
-        f"👑 <b>VIP LIKE:</b> <b>550 лайк/рӯз</b> (то 10 рӯз) ва <b>1200 лайк/рӯз</b> (то 15 рӯз)!\n"
+        f"👑 <b>VIP LIKE:</b> <b>600 лайк/рӯз</b> (то 10 рӯз) ва <b>1200 лайк/рӯз</b> (то 15 рӯз)!\n"
         f"🔄 <b>Авто-лайк (400–40 000):</b> ҳар рӯз худкор лайк меравад!\n"
         f"🎁 <b>Бонус:</b> Дӯстонро даъват кунед — <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ва <b>{pct}%</b> аз пуркунии онҳо гиред!\n\n"
         f"👇 Бахши дилхоҳро интихоб кунед:"
@@ -862,7 +868,60 @@ def execute_like_order(
         send_message(chat_id, msg, main_kb)
         return
 
+    is_vip = int(vip_daily_likes) > 0 and int(vip_days) > 0
     now_ts = time.time()
+
+    if is_vip:
+        user["balance"] = round(max(0.0, balance - price), 2)
+        user["limit_used"] = int(user.get("limit_used", 0)) + needed_reqs
+        user["orders_count"] = int(user.get("orders_count", 0)) + 1
+        user["step"] = None
+        user["pending_vip_daily"] = 0
+        user["pending_vip_days"] = 0
+        save_state(state)
+
+        new_rem = get_user_remaining_limit(user)
+        new_tot = int(user.get("limit_total", 0))
+        req_likes_today = int(vip_daily_likes)
+
+        if is_ru:
+            send_message(
+                chat_id,
+                f"👑 <b>Заказ VIP LIKE принят!</b>\n"
+                f"🆔 UID: <code>{ff_uid}</code>\n"
+                f"📦 Тариф: <b>{req_likes_today} лайков/день × {vip_days} дн.</b> (запрос на <b>{req_likes_today}</b> лайков)\n"
+                f"💸 С вашего баланса списано: <b>{price:.2f} с.</b> (лимит: <b>-{needed_reqs}</b>)\n"
+                f"💳 Остаток баланса: <b>{user['balance']:.2f} с.</b>\n"
+                f"📉 Остаток лимита: <b>{new_rem}</b> / {new_tot}\n\n"
+                f"⏳ <b>Через 15 минут с сервера на ваш ID будут отправлены лайки.</b>",
+                main_kb,
+            )
+        else:
+            send_message(
+                chat_id,
+                f"👑 <b>Фармоиши VIP LIKE қабул шуд!</b>\n"
+                f"🆔 UID: <code>{ff_uid}</code>\n"
+                f"📦 Тариф: <b>{req_likes_today} лайк/рӯз × {vip_days} рӯз</b> (дархост барои <b>{req_likes_today}</b> лайк)\n"
+                f"💸 Аз баланси шумо гирифта шуд: <b>{price:.2f} с.</b> (лимит: <b>-{needed_reqs}</b>)\n"
+                f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
+                f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}\n\n"
+                f"⏳ <b>Баъд аз 15 дақиқа аз сервер ба ID-и шумо лайк меравад.</b>",
+                main_kb,
+            )
+
+        if ADMIN_ID and ADMIN_ID.isdigit():
+            send_message(
+                int(ADMIN_ID),
+                f"👑 <b>Дархости нави VIP LIKE!</b>\n"
+                f"👤 Корбар ID: <code>{tg_user_id}</code>\n"
+                f"🆔 FF UID: <code>{ff_uid}</code>\n"
+                f"❤️ Ин нафар <b>{req_likes_today} лайк</b> мехоҳад (тариф: <b>{req_likes_today}/рӯз × {vip_days}р</b>, маблағ: <b>{price:.2f} с.</b>)\n\n"
+                f"✍️ Барои ирсоли ҷавоби дастӣ нависед:\n"
+                f"<code>/reply {tg_user_id} Лайк зада шуд! Пеш аз лайк буд: ... баъд аз лайк шуд: ...</code>",
+                build_main_keyboard("tg"),
+            )
+        return
+
     cooldown_sec = 24 * 3600
     uid_cds = state.setdefault("uid_like_cooldowns", {})
     last_like_ts = uid_cds.get(str(ff_uid))
@@ -894,7 +953,7 @@ def execute_like_order(
     player_region = "RU"
     last_error = ""
 
-    is_vip = int(vip_daily_likes) > 0 and int(vip_days) > 0
+    is_vip = False
     if is_vip:
         target_reqs = calc_vip_daily_reqs(vip_daily_likes)
     else:
@@ -1528,13 +1587,13 @@ def webhook():
             save_state(state)
             msg = (
                 "👑 <b>VIP LIKE — Усиленные ежедневные пакеты!</b>\n\n"
-                "🔥 <b>550 лайков в день</b> — выберите срок от <b>1 до 10 дней</b>\n"
+                "🔥 <b>600 лайков в день</b> — выберите срок от <b>1 до 10 дней</b>\n"
                 "💎 <b>1200 лайков в день</b> — выберите срок от <b>1 до 15 дней</b>\n"
                 "⚡ Первый день начисляется сразу, далее каждый день автоматически в это же время!\n\n"
                 "👇 Выберите VIP-тариф:"
                 if is_ru
                 else "👑 <b>VIP LIKE — Бастаҳои пурқуввати ҳаррӯза!</b>\n\n"
-                "🔥 <b>550 лайк дар як рӯз</b> — мӯҳлат аз <b>1 то 10 рӯз</b>\n"
+                "🔥 <b>600 лайк дар як рӯз</b> — мӯҳлат аз <b>1 то 10 рӯз</b>\n"
                 "💎 <b>1200 лайк дар як рӯз</b> — мӯҳлат аз <b>1 то 15 рӯз</b>\n"
                 "⚡ Рӯзи якум фавран меравад, рӯзҳои баъдӣ ҳар рӯз худкор дар ҳамин соат!\n\n"
                 "👇 Тарифи VIP-ро интихоб кунед:"

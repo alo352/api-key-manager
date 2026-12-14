@@ -137,8 +137,14 @@ VIP_PRICE_MULTIPLIER = float(os.environ.get("VIP_PRICE_MULTIPLIER", "1.15"))
 VIP_600_1DAY_PRICE = float(os.environ.get("VIP_600_1DAY_PRICE", "8.00"))
 
 
-VIP_1200_1DAY_COST_TJS = float(os.environ.get("VIP_1200_1DAY_COST_TJS", "9.58"))
-VIP_1200_1DAY_SELL_TJS = float(os.environ.get("VIP_1200_1DAY_SELL_TJS", "16.55"))
+VIP_1200_FIXED_PRICES = {
+    1: 13.70,
+    3: 38.52,
+    5: 61.77,
+    7: 83.99,
+    10: 128.79,
+    15: 184.33,
+}
 VIP_600_BASE_1DAY_PRICE = float(os.environ.get("VIP_600_BASE_1DAY_PRICE", "8.00"))
 VIP_600_MAX_MARKUP = float(os.environ.get("VIP_600_MAX_MARKUP", "0.30"))
 
@@ -158,9 +164,8 @@ def _vip_600_markup(days: int) -> float:
 def calc_vip_price(daily_likes: int, days: int) -> float:
     d_likes = int(daily_likes)
     n_days = int(days)
-    if d_likes == 1200 and 1 <= n_days <= 15:
-        per_day_price = VIP_1200_1DAY_SELL_TJS
-        return round(per_day_price * n_days, 2)
+    if d_likes == 1200 and n_days in VIP_1200_FIXED_PRICES:
+        return round(float(VIP_1200_FIXED_PRICES[n_days]), 2)
     if d_likes == 600:
         units_600 = max(1, int(math.ceil((d_likes * n_days) / 600.0)))
         base_600_total = VIP_600_BASE_1DAY_PRICE * units_600

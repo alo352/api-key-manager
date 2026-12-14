@@ -36,6 +36,7 @@ PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
 PRICE_PER_100_LIKES = PRICE_PER_200_LIKES / 2.0
 DISCOUNT_MIN_LIKES = int(os.environ.get("DISCOUNT_MIN_LIKES", "800"))
 DISCOUNT_MAX_LIKES = int(os.environ.get("DISCOUNT_MAX_LIKES", "40000"))
+EXTRA_REDUCTION_PERCENT = float(os.environ.get("EXTRA_REDUCTION_PERCENT", "0.27"))
 DISCOUNT_PERCENT = float(os.environ.get("DISCOUNT_PERCENT", "0.15"))
 HIGH_DISCOUNT_MIN_LIKES = int(os.environ.get("HIGH_DISCOUNT_MIN_LIKES", "999999999"))
 HIGH_DISCOUNT_PERCENT = float(os.environ.get("HIGH_DISCOUNT_PERCENT", "0.0"))
@@ -109,8 +110,10 @@ def calc_package_price(likes: int) -> float:
     base_price = (int(likes) / 200.0) * PRICE_PER_200_LIKES
     if int(likes) >= HIGH_DISCOUNT_MIN_LIKES and HIGH_DISCOUNT_PERCENT > 0:
         return round(base_price * (1.0 - HIGH_DISCOUNT_PERCENT), 2)
-    if DISCOUNT_MIN_LIKES <= int(likes) <= DISCOUNT_MAX_LIKES and DISCOUNT_PERCENT > 0:
-        return round(base_price * (1.0 - DISCOUNT_PERCENT), 2)
+    if DISCOUNT_MIN_LIKES <= int(likes) <= DISCOUNT_MAX_LIKES:
+        discounted = base_price * (1.0 - max(0.0, DISCOUNT_PERCENT))
+        reduced = discounted * (1.0 - max(0.0, EXTRA_REDUCTION_PERCENT))
+        return round(reduced, 2)
     return round(base_price, 2)
 
 
@@ -183,7 +186,7 @@ def get_rules_text(lang: str = "tg") -> str:
             f"📜 <b>Правила и условия использования {BOT_BRAND}:</b>\n\n"
             "1. <b>Лимит 24 часа:</b> На один ID Free Fire лайки отправляются только <b>1 раз в 24 часа</b>.\n"
             "2. <b>Проверка ID:</b> Вводите ID Free Fire внимательно; ответственность за ошибку несёт пользователь.\n"
-            "3. <b>Пакеты и лимит:</b> Доступны пакеты от <b>200 лайков (2.00 с.)</b> до <b>40000 лайков (от 800 до 40000 лайков — скидка 15%)</b>.\n"
+            "3. <b>Пакеты и лимит:</b> Доступны пакеты от <b>200 лайков (2.00 с.)</b> до <b>40000 лайков (от 800 до 40000 лайков — дополнительное снижение цены на 27%)</b>.\n"
             "4. <b>Пополнение баланса и лимита:</b> При пополнении баланса автоматически добавляется соответствующий лимит.\n"
             "5. <b>Возврат средств:</b> Средства за успешно выполненные заказы возврату не подлежат.\n"
             "6. <b>Безопасность и правила:</b> Спам, частые запросы или попытки злоупотребления приводят к блокировке доступа."
@@ -192,7 +195,7 @@ def get_rules_text(lang: str = "tg") -> str:
         f"📜 <b>Қоидаҳо ва шартҳои истифодаи {BOT_BRAND}:</b>\n\n"
         "1. <b>Маҳдудияти 24 соат:</b> Барои ҳар як ID-и Free Fire танҳо дар <b>24 соат як бор</b> лайк зада мешавад.\n"
         "2. <b>Санҷиши ID:</b> ID-и Free Fire-ро бодиққат ворид кунед; масъулияти хато бар дӯши корбар аст.\n"
-        "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (2.00 с.)</b> то <b>40000 лайк (аз 800 то 40000 лайк — 15% тахфиф)</b> пешниҳод мешаванд.\n"
+        "3. <b>Бастаҳо ва лимит:</b> Бастаҳо аз <b>200 лайк (2.00 с.)</b> то <b>40000 лайк (аз 800 то 40000 лайк — нарх 27% арзонтар карда шуд)</b> пешниҳод мешаванд.\n"
         "4. <b>Пуркунии баланс ва лимит:</b> Ҳангоми пуркунии баланс ба таври худкор мувофиқи маблағ лимит низ илова мешавад.\n"
         "5. <b>Баргашти маблағ:</b> Маблағ барои фармоишҳои бомуваффақият иҷрошуда баргардонида намешавад.\n"
         "6. <b>Амният ва одоб:</b> Спам, дархостҳои пайдарпай ё кӯшиши сӯиистифода боиси баста шудани дастрасӣ мегардад."

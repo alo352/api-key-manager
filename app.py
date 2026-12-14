@@ -61,6 +61,14 @@ LIKE_PACKAGES = [
     40000,
 ]
 
+# VIP LIKE: {daily_likes: [days, ...]}
+# 550 likes/day up to 10 days (1, 3, 5, 7, 10 days)
+# 1200 likes/day up to 15 days (1, 3, 5, 7, 10, 15 days)
+VIP_LIKE_TIERS = {
+    550: [1, 3, 5, 7, 10],
+    1200: [1, 3, 5, 7, 10, 15],
+}
+
 ADMIN_ID = os.environ.get("ADMIN_ID", "").strip()
 ADMIN_CHAT_URL = os.environ.get("ADMIN_CHAT_URL", "https://t.me/parnetka").strip()
 MIN_TOPUP_AMOUNT = float(os.environ.get("MIN_TOPUP_AMOUNT", "10"))
@@ -119,6 +127,45 @@ def is_autolike_package(likes: int) -> bool:
 
 def calc_autolike_days(likes: int) -> int:
     return max(1, int(math.ceil(int(likes) / 200.0)))
+
+
+VIP_PRICE_MULTIPLIER = float(os.environ.get("VIP_PRICE_MULTIPLIER", "1.15"))
+
+
+def calc_vip_price(daily_likes: int, days: int) -> float:
+    total_likes = int(daily_likes) * int(days)
+    return round(calc_package_price(total_likes) * VIP_PRICE_MULTIPLIER, 2)
+
+
+def calc_vip_daily_reqs(daily_likes: int) -> int:
+    return max(1, int(math.ceil(int(daily_likes) / 100.0)))
+
+
+def calc_vip_total_reqs(daily_likes: int, days: int) -> int:
+    return calc_vip_daily_reqs(daily_likes) * max(1, int(days))
+
+
+def build_vip_menu_keyboard(lang: str = "tg") -> dict:
+    is_ru = norm_lang(lang) == "ru"
+    rows = []
+    for daily_likes in sorted(VIP_LIKE_TIERS.keys()):
+        days_list = VIP_LIKE_TIERS[daily_likes]
+        header_txt = (
+            f"👑 ━━ {daily_likes} ЛАЙКОВ / ДЕНЬ (до {max(days_list)} дн.) ━━"
+            if is_ru
+            else f"👑 ━━ {daily_likes} ЛАЙК / РӮЗ (то {max(days_list)} рӯз) ━━"
+        )
+        rows.append([{"text": header_txt, "callback_data": f"vip_info_{daily_likes}"}])
+        for d in days_list:
+            tot_likes = daily_likes * d
+            price = calc_vip_price(daily_likes, d)
+            if is_ru:
+                lbl = f"👑 {daily_likes}/день × {d} дн. ({tot_likes} лайков) — {price:.2f} с."
+            else:
+                lbl = f"👑 {daily_likes}/рӯз × {d} рӯз ({tot_likes} лайк) — {price:.2f} с."
+            rows.append([{"text": lbl, "callback_data": f"vip_{daily_likes}_{d}"}])
+    rows.append([{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}])
+    return {"inline_keyboard": rows}
 
 
 def get_rules_text(lang: str = "tg") -> str:
@@ -184,17 +231,18 @@ def build_main_keyboard(lang: str = "tg") -> dict:
             "inline_keyboard": [
                 [
                     {"text": "🔥 Заказать лайки", "callback_data": "menu_ff_likes"},
+                    {"text": "👑 VIP LIKE", "callback_data": "menu_vip_likes"},
+                ],
+                [
                     {"text": "💰 Пополнить", "callback_data": "menu_topup"},
-                ],
-                [
                     {"text": "💳 Мой баланс", "callback_data": "menu_balance"},
+                ],
+                [
                     {"text": "👤 Мой профиль", "callback_data": "menu_profile"},
-                ],
-                [
                     {"text": "👥 Реферал", "callback_data": "menu_referral"},
-                    {"text": "📜 Правила", "callback_data": "menu_rules"},
                 ],
                 [
+                    {"text": "📜 Правила", "callback_data": "menu_rules"},
                     support_btn,
                 ],
             ]
@@ -203,17 +251,18 @@ def build_main_keyboard(lang: str = "tg") -> dict:
         "inline_keyboard": [
             [
                 {"text": "🔥 Задани лайк", "callback_data": "menu_ff_likes"},
+                {"text": "👑 VIP LIKE", "callback_data": "menu_vip_likes"},
+            ],
+            [
                 {"text": "💰 Пур кардан", "callback_data": "menu_topup"},
-            ],
-            [
                 {"text": "💳 Баланси ман", "callback_data": "menu_balance"},
+            ],
+            [
                 {"text": "👤 Профили ман", "callback_data": "menu_profile"},
-            ],
-            [
                 {"text": "👥 Реферал", "callback_data": "menu_referral"},
-                {"text": "📜 Қонунҳо", "callback_data": "menu_rules"},
             ],
             [
+                {"text": "📜 Қонунҳо", "callback_data": "menu_rules"},
                 support_btn,
             ],
         ]
@@ -295,6 +344,8 @@ def _normalize_user_record(rec: dict | None) -> dict:
         "pending_likes": int(rec.get("pending_likes", 0)),
         "pending_price": float(rec.get("pending_price", 0.0)),
         "pending_reqs": int(rec.get("pending_reqs", 0)),
+        "pending_vip_daily": int(rec.get("pending_vip_daily", 0)),
+        "pending_vip_days": int(rec.get("pending_vip_days", 0)),
         "pending_topup": float(rec.get("pending_topup", 0.0)),
         "pending_order_code": str(rec.get("pending_order_code", "")),
         "referred_by": str(rec.get("referred_by", "")).strip(),
@@ -736,6 +787,7 @@ def main_menu_text(first_name: str, tg_user_id: int, lang: str = "tg") -> str:
             f"🔥 <b>{BOT_BRAND}</b> — 100% официальные и быстрые лайки Free Fire!\n"
             f"Привет, <b>{clean_name}</b>! 🆔 <code>{tg_user_id}</code>\n\n"
             f"⚡ <b>200 лайков за 10 секунд</b> (всего {PRICE_PER_200_LIKES:.2f} с.)\n"
+            f"👑 <b>VIP LIKE:</b> <b>550 лайков/день</b> (до 10 дн.) и <b>1200 лайков/день</b> (до 15 дн.)!\n"
             f"🔄 <b>Авто-лайки (400–40 000):</b> каждый день лайки начисляются автоматически!\n"
             f"🎁 <b>Бонус:</b> Приглашайте друзей — получайте <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> и <b>{pct}%</b> от их пополнений!\n\n"
             f"👇 Выберите нужный раздел:"
@@ -744,6 +796,7 @@ def main_menu_text(first_name: str, tg_user_id: int, lang: str = "tg") -> str:
         f"🔥 <b>{BOT_BRAND}</b> — Лайки 100% расмӣ ва фаврии Free Fire!\n"
         f"Салом, <b>{clean_name}</b>! 🆔 <code>{tg_user_id}</code>\n\n"
         f"⚡ <b>200 лайк дар 10 сония</b> (ҳамагӣ {PRICE_PER_200_LIKES:.2f} с.)\n"
+        f"👑 <b>VIP LIKE:</b> <b>550 лайк/рӯз</b> (то 10 рӯз) ва <b>1200 лайк/рӯз</b> (то 15 рӯз)!\n"
         f"🔄 <b>Авто-лайк (400–40 000):</b> ҳар рӯз худкор лайк меравад!\n"
         f"🎁 <b>Бонус:</b> Дӯстонро даъват кунед — <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ва <b>{pct}%</b> аз пуркунии онҳо гиред!\n\n"
         f"👇 Бахши дилхоҳро интихоб кунед:"
@@ -757,6 +810,8 @@ def execute_like_order(
     likes: int,
     price: float,
     needed_reqs: int,
+    vip_daily_likes: int = 0,
+    vip_days: int = 0,
 ) -> None:
     state = load_state()
     user = get_user(state, tg_user_id)
@@ -839,7 +894,11 @@ def execute_like_order(
     player_region = "RU"
     last_error = ""
 
-    target_reqs = 2 if is_autolike_package(likes) else max(1, needed_reqs)
+    is_vip = int(vip_daily_likes) > 0 and int(vip_days) > 0
+    if is_vip:
+        target_reqs = calc_vip_daily_reqs(vip_daily_likes)
+    else:
+        target_reqs = 2 if is_autolike_package(likes) else max(1, needed_reqs)
 
     if target_reqs == 1:
         api_results = [call_master_api(ff_uid)]
@@ -895,12 +954,15 @@ def execute_like_order(
 
         time_str = datetime.datetime.fromtimestamp(now_ts).strftime("%H:%M")
 
-        if is_autolike_package(likes):
-            total_days = calc_autolike_days(likes)
+        if is_vip or is_autolike_package(likes):
+            total_days = int(vip_days) if is_vip else calc_autolike_days(likes)
+            daily_quota = int(vip_daily_likes) if is_vip else 200
             rem_days = max(0, total_days - 1)
             user["limit_used"] = int(user.get("limit_used", 0)) + needed_reqs
             state["reseller_used"] = int(state.get("reseller_used", 0)) + success_reqs
             user["balance"] = round(max(0.0, balance - price), 2)
+            user["pending_vip_daily"] = 0
+            user["pending_vip_days"] = 0
 
             if rem_days > 0:
                 jobs = state.setdefault("auto_like_jobs", [])
@@ -911,7 +973,8 @@ def execute_like_order(
                     "package_likes": int(likes),
                     "total_days": total_days,
                     "remaining_days": rem_days,
-                    "daily_likes": 200,
+                    "daily_likes": daily_quota,
+                    "is_vip": is_vip,
                     "schedule_time": time_str,
                     "next_run_ts": now_ts + 24 * 3600,
                     "nickname": player_nickname,
@@ -923,7 +986,60 @@ def execute_like_order(
             new_rem = get_user_remaining_limit(user)
             new_tot = int(user.get("limit_total", 0))
 
-            if is_ru:
+            if is_vip:
+                if is_ru:
+                    name_line = f"👤 Ник: <b>{player_nickname}</b>\n" if player_nickname else ""
+                    region_line = f"🌍 Регион: <b>{player_region}</b>\n"
+                    before_line = f"📉 Было лайков: <b>{first_before}</b>\n" if first_before is not None else ""
+                    after_line = f"📈 Стало лайков: <b>{last_after}</b>\n" if last_after is not None else ""
+                    sched_info = (
+                        f"👑 Этот ID будет ежедневно в <b>{time_str}</b> автоматически получать по <b>{daily_quota} VIP-лайков</b> в течение <b>{total_days}</b> дн. (осталось: <b>{rem_days}</b> дн.).\n"
+                        if rem_days > 0
+                        else f"🏁 <b>Пакет VIP LIKE ({daily_quota} лайков на 1 день) выполнен!</b>\n"
+                    )
+                    send_message(
+                        chat_id,
+                        f"👑 <b>VIP LIKE успешно активирован!</b>\n"
+                        f"🆔 UID: <code>{ff_uid}</code>\n"
+                        f"{name_line}"
+                        f"{region_line}"
+                        f"{before_line}"
+                        f"{after_line}"
+                        f"❤️ Отправлено сегодня: <b>+{total_likes_given}</b> VIP-лайков (всего пакет: <b>{likes}</b> лайков / {total_days} дн.)\n"
+                        f"{sched_info}"
+                        f"💸 Списано: <b>{price:.2f} с.</b> (списано лимита: <b>{needed_reqs}</b>)\n"
+                        f"💳 Остаток баланса: <b>{user['balance']:.2f} с.</b>\n"
+                        f"📉 Остаток лимита: <b>{new_rem}</b> / {new_tot}\n\n"
+                        f"🎁 <i>Приглашайте друзей и получайте бесплатные лайки -> раздел 👥 Реферал!</i>",
+                        main_kb,
+                    )
+                else:
+                    name_line = f"👤 Ном: <b>{player_nickname}</b>\n" if player_nickname else ""
+                    region_line = f"🌍 Регион: <b>{player_region}</b>\n"
+                    before_line = f"📉 Пеш аз лайк буд: <b>{first_before}</b>\n" if first_before is not None else ""
+                    after_line = f"📈 Баъд аз лайк шуд: <b>{last_after}</b>\n" if last_after is not None else ""
+                    sched_info = (
+                        f"👑 Ин ID ҳар рӯз соати <b>{time_str}</b> худкор <b>{daily_quota} VIP-лайк</b> мегирад дар давоми <b>{total_days}</b> рӯз (боқӣ монд: <b>{rem_days}</b> рӯз).\n"
+                        if rem_days > 0
+                        else f"🏁 <b>Бастаи VIP LIKE ({daily_quota} лайк барои 1 рӯз) иҷро шуд!</b>\n"
+                    )
+                    send_message(
+                        chat_id,
+                        f"👑 <b>VIP LIKE бомуваффақият фаъол шуд!</b>\n"
+                        f"🆔 UID: <code>{ff_uid}</code>\n"
+                        f"{name_line}"
+                        f"{region_line}"
+                        f"{before_line}"
+                        f"{after_line}"
+                        f"❤️ Имрӯз рафт: <b>+{total_likes_given}</b> VIP-лайк (ҳамагӣ баста: <b>{likes}</b> лайк / {total_days} рӯз)\n"
+                        f"{sched_info}"
+                        f"💸 Сарф шуд: <b>{price:.2f} с.</b> (лимити гирифташуда: <b>{needed_reqs}</b>)\n"
+                        f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
+                        f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}\n\n"
+                        f"🎁 <i>Дӯстонро даъват кунед ва лайки ройгон гиред -> бахши 👥 Реферал!</i>",
+                        main_kb,
+                    )
+            elif is_ru:
                 name_line = f"👤 Ник: <b>{player_nickname}</b>\n" if player_nickname else ""
                 region_line = f"🌍 Регион: <b>{player_region}</b>\n"
                 before_line = f"📉 Было лайков: <b>{first_before}</b>\n" if first_before is not None else ""
@@ -1174,7 +1290,8 @@ def cron_autolike():
         u_lang = norm_lang(u_rec.get("lang", "tg") if isinstance(u_rec, dict) else "tg")
         is_ru = u_lang == "ru"
 
-        daily_reqs = max(1, int(math.ceil(int(job.get("daily_likes", 200)) / 100.0)))
+        daily_quota = int(job.get("daily_likes", 200))
+        daily_reqs = max(1, int(math.ceil(daily_quota / 100.0)))
         day_success_reqs = 0
         day_likes_sent = 0
         b_val = None
@@ -1183,25 +1300,34 @@ def cron_autolike():
         reg_val = str(job.get("region", "RU"))
         had_api_error = False
 
-        for _ in range(daily_reqs):
-            api_res = call_master_api(ff_uid)
+        if daily_reqs == 1:
+            cron_results = [call_master_api(ff_uid)]
+        else:
+            with ThreadPoolExecutor(max_workers=daily_reqs) as executor:
+                futs = [executor.submit(call_master_api, ff_uid) for _ in range(daily_reqs)]
+                cron_results = [f.result() for f in futs]
+
+        for api_res in cron_results:
             if isinstance(api_res, dict) and "error" not in api_res:
                 cur_b = _extract_likes_before(api_res)
                 cur_a = _extract_likes_after(api_res)
                 cur_s = _extract_likes_sent(api_res, cur_b, cur_a)
                 nick_val = _extract_player_nickname(api_res) or nick_val
                 reg_val = _extract_player_region(api_res)
-                if b_val is None and cur_b is not None:
+                if cur_b is not None and (b_val is None or cur_b < b_val):
                     b_val = cur_b
-                if cur_a is not None:
+                if cur_a is not None and (a_val is None or cur_a > a_val):
                     a_val = cur_a
                 if cur_s > 0:
                     day_success_reqs += 1
                     day_likes_sent += cur_s
-                else:
-                    break
             else:
                 had_api_error = True
+
+        if b_val is not None and day_likes_sent > 0:
+            calc_a = b_val + day_likes_sent
+            if a_val is None or calc_a > a_val:
+                a_val = calc_a
 
         if day_success_reqs > 0 and day_likes_sent > 0:
             uid_cds[ff_uid] = now_ts
@@ -1213,14 +1339,16 @@ def cron_autolike():
                 name_line = f"👤 Ник: <b>{nick_val}</b>\n" if nick_val else ""
                 before_line = f"📉 Было лайков: <b>{b_val}</b>\n" if b_val is not None else ""
                 after_line = f"📈 Стало лайков: <b>{a_val}</b>\n" if a_val is not None else ""
+                is_vip_job = bool(job.get("is_vip")) or daily_quota > 200
+                title_ru = "👑 <b>Ежедневные VIP LIKE выполнены!</b>" if is_vip_job else "🔄 <b>Ежедневные авто-лайки выполнены!</b>"
                 if rem_days > 0:
-                    status_line = f"🔄 Этот ID ежедневно в <b>{sched_time}</b> автоматически получает <b>200 лайков</b> (осталось: <b>{rem_days}</b> дн.).\n"
+                    status_line = f"🔄 Этот ID ежедневно в <b>{sched_time}</b> автоматически получает <b>{daily_quota} лайков</b> (осталось: <b>{rem_days}</b> дн.).\n"
                 else:
-                    status_line = f"🏁 <b>Пакет авто-лайков на {pkg_likes} лайков полностью завершён!</b>\n"
+                    status_line = f"🏁 <b>Пакет на {pkg_likes} лайков полностью завершён!</b>\n"
 
                 send_message(
                     c_id,
-                    f"🔄 <b>Ежедневные авто-лайки выполнены!</b>\n"
+                    f"{title_ru}\n"
                     f"🆔 UID: <code>{ff_uid}</code>\n"
                     f"{name_line}"
                     f"🌍 Регион: <b>{reg_val}</b>\n"
@@ -1231,17 +1359,19 @@ def cron_autolike():
                     build_main_keyboard(u_lang),
                 )
             else:
+                is_vip_job = bool(job.get("is_vip")) or daily_quota > 200
+                title_tg = "👑 <b>VIP LIKE-и ҳаррӯза иҷро шуд!</b>" if is_vip_job else "🔄 <b>Авто-лайки ҳаррӯза иҷро шуд!</b>"
                 name_line = f"👤 Ном: <b>{nick_val}</b>\n" if nick_val else ""
                 before_line = f"📉 Пеш аз лайк буд: <b>{b_val}</b>\n" if b_val is not None else ""
                 after_line = f"📈 Баъд аз лайк шуд: <b>{a_val}</b>\n" if a_val is not None else ""
                 if rem_days > 0:
-                    status_line = f"🔄 Ин ID ҳар рӯз соати <b>{sched_time}</b> худкор <b>200 лайк</b> мегирад (боқӣ монд: <b>{rem_days}</b> рӯз).\n"
+                    status_line = f"🔄 Ин ID ҳар рӯз соати <b>{sched_time}</b> худкор <b>{daily_quota} лайк</b> мегирад (боқӣ монд: <b>{rem_days}</b> рӯз).\n"
                 else:
-                    status_line = f"🏁 <b>Бастаи {pkg_likes} лайки авто-лайк ба пуррагӣ тамом шуд!</b>\n"
+                    status_line = f"🏁 <b>Бастаи {pkg_likes} лайк ба пуррагӣ тамом шуд!</b>\n"
 
                 send_message(
                     c_id,
-                    f"🔄 <b>Авто-лайки ҳаррӯза иҷро шуд!</b>\n"
+                    f"{title_tg}\n"
                     f"🆔 UID: <code>{ff_uid}</code>\n"
                     f"{name_line}"
                     f"🌍 Регион: <b>{reg_val}</b>\n"
@@ -1393,6 +1523,54 @@ def webhook():
             edit_message(chat_id, cq_msg_id, msg, build_like_menu_keyboard(lang))
             return "ok", 200
 
+        if data == "menu_vip_likes":
+            user["step"] = "choosing_vip_pack"
+            save_state(state)
+            msg = (
+                "👑 <b>VIP LIKE — Усиленные ежедневные пакеты!</b>\n\n"
+                "🔥 <b>550 лайков в день</b> — выберите срок от <b>1 до 10 дней</b>\n"
+                "💎 <b>1200 лайков в день</b> — выберите срок от <b>1 до 15 дней</b>\n"
+                "⚡ Первый день начисляется сразу, далее каждый день автоматически в это же время!\n\n"
+                "👇 Выберите VIP-тариф:"
+                if is_ru
+                else "👑 <b>VIP LIKE — Бастаҳои пурқуввати ҳаррӯза!</b>\n\n"
+                "🔥 <b>550 лайк дар як рӯз</b> — мӯҳлат аз <b>1 то 10 рӯз</b>\n"
+                "💎 <b>1200 лайк дар як рӯз</b> — мӯҳлат аз <b>1 то 15 рӯз</b>\n"
+                "⚡ Рӯзи якум фавран меравад, рӯзҳои баъдӣ ҳар рӯз худкор дар ҳамин соат!\n\n"
+                "👇 Тарифи VIP-ро интихоб кунед:"
+            )
+            edit_message(chat_id, cq_msg_id, msg, build_vip_menu_keyboard(lang))
+            return "ok", 200
+
+        if data.startswith("vip_info_"):
+            return "ok", 200
+
+        if data.startswith("vip_"):
+            parts_v = data.split("_")
+            if len(parts_v) == 3 and parts_v[1].isdigit() and parts_v[2].isdigit():
+                v_daily = int(parts_v[1])
+                v_days = int(parts_v[2])
+                if v_daily in VIP_LIKE_TIERS and v_days in VIP_LIKE_TIERS[v_daily]:
+                    tot_likes = v_daily * v_days
+                    v_price = calc_vip_price(v_daily, v_days)
+                    v_reqs = calc_vip_total_reqs(v_daily, v_days)
+                    user["step"] = "waiting_ff_uid"
+                    user["pending_likes"] = tot_likes
+                    user["pending_price"] = v_price
+                    user["pending_reqs"] = v_reqs
+                    user["pending_vip_daily"] = v_daily
+                    user["pending_vip_days"] = v_days
+                    save_state(state)
+                    msg = (
+                        f"👑 Тариф: <b>VIP LIKE — {v_daily} лайков/день × {v_days} дн. ({tot_likes} лайков — {v_price:.2f} с.)</b>\n"
+                        f"🆔 Введите ID игрока Free Fire:"
+                        if is_ru
+                        else f"👑 Тариф: <b>VIP LIKE — {v_daily} лайк/рӯз × {v_days} рӯз ({tot_likes} лайк — {v_price:.2f} с.)</b>\n"
+                        f"🆔 ID-и Free Fire-ро нависед:"
+                    )
+                    edit_message(chat_id, cq_msg_id, msg, back_kb)
+            return "ok", 200
+
         if data.startswith("pack_"):
             try:
                 selected_likes = int(data.split("_", 1)[1])
@@ -1406,6 +1584,8 @@ def webhook():
                 user["pending_likes"] = selected_likes
                 user["pending_price"] = pkg_price
                 user["pending_reqs"] = pkg_reqs
+                user["pending_vip_daily"] = 0
+                user["pending_vip_days"] = 0
                 save_state(state)
                 msg = (
                     f"📦 Пакет: <b>{selected_likes} лайков ({pkg_price:.2f} с.)</b>\n"
@@ -1454,13 +1634,15 @@ def webhook():
                     j_time = str(j.get("schedule_time") or "—")
                     j_nick = str(j.get("nickname") or "")
                     nick_part = f" ({j_nick})" if j_nick else ""
+                    j_daily = int(j.get("daily_likes", 200))
+                    j_tag = "👑 VIP" if (j.get("is_vip") or j_daily > 200) else "🔄"
                     if is_ru:
                         auto_lines.append(
-                            f"• UID <code>{j_uid}</code>{nick_part} — пакет <b>{j_pkg}</b>, время <b>{j_time}</b>, осталось: <b>{j_rem}</b> дн."
+                            f"• {j_tag} UID <code>{j_uid}</code>{nick_part} — <b>{j_daily}/день</b> (пакет <b>{j_pkg}</b>), время <b>{j_time}</b>, осталось: <b>{j_rem}</b> дн."
                         )
                     else:
                         auto_lines.append(
-                            f"• UID <code>{j_uid}</code>{nick_part} — бастаи <b>{j_pkg}</b>, соати <b>{j_time}</b>, монд: <b>{j_rem}</b> рӯз"
+                            f"• {j_tag} UID <code>{j_uid}</code>{nick_part} — <b>{j_daily}/рӯз</b> (бастаи <b>{j_pkg}</b>), соати <b>{j_time}</b>, монд: <b>{j_rem}</b> рӯз"
                         )
                 auto_section = "\n".join(auto_lines)
             else:
@@ -1801,7 +1983,7 @@ def webhook():
                 f"✅ <b>Оплата подтверждена!</b>\n"
                 f"💰 На ваш баланс зачислено <b>+{amount:.2f} с.</b> и <b>+{added_limit}</b> лимита.\n"
                 f"💳 Текущий баланс: <b>{new_bal:.2f} с.</b>\n"
-                f"📊 Ваш остаток лимита: <b>{new_rem}</b> / {new_t}",
+                f"📊 Ваш остаток лимита: <b>{new_rem}</b> / {new_tot}",
                 build_main_keyboard(t_lang),
             )
         else:
@@ -1810,7 +1992,7 @@ def webhook():
                 f"✅ <b>Пулатон гузашт!</b>\n"
                 f"💰 Ба балансатон <b>+{amount:.2f} с.</b> ва лимитатон <b>+{added_limit}</b> илова шуд.\n"
                 f"💳 Баланси кунунӣ: <b>{new_bal:.2f} с.</b>\n"
-                f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_t}",
+                f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_tot}",
                 build_main_keyboard(t_lang),
             )
         if ref_id_str and ref_bonus > 0:
@@ -2086,9 +2268,14 @@ def webhook():
         ff_uid = text
         likes = int(user.get("pending_likes", 200))
         price = float(user.get("pending_price", calc_package_price(200)))
-        needed_reqs = calc_package_reqs(likes)
+        v_daily = int(user.get("pending_vip_daily", 0))
+        v_days = int(user.get("pending_vip_days", 0))
+        if v_daily > 0 and v_days > 0:
+            needed_reqs = calc_vip_total_reqs(v_daily, v_days)
+        else:
+            needed_reqs = int(user.get("pending_reqs", 0)) or calc_package_reqs(likes)
 
-        execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs)
+        execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
         return "ok", 200
 
     return "ok", 200

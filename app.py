@@ -151,18 +151,18 @@ def build_vip_menu_keyboard(lang: str = "tg") -> dict:
     for daily_likes in sorted(VIP_LIKE_TIERS.keys()):
         days_list = VIP_LIKE_TIERS[daily_likes]
         header_txt = (
-            f"👑 ━━ {daily_likes} ЛАЙКОВ / ДЕНЬ (до {max(days_list)} дн.) ━━"
+            f"👑 {daily_likes}/день • до {max(days_list)}д."
             if is_ru
-            else f"👑 ━━ {daily_likes} ЛАЙК / РӮЗ (то {max(days_list)} рӯз) ━━"
+            else f"👑 {daily_likes}/рӯз • то {max(days_list)}р."
         )
         rows.append([{"text": header_txt, "callback_data": f"vip_info_{daily_likes}"}])
         for d in days_list:
             tot_likes = daily_likes * d
             price = calc_vip_price(daily_likes, d)
             if is_ru:
-                lbl = f"👑 {daily_likes}/день × {d} дн. ({tot_likes} лайков) — {price:.2f} с."
+                lbl = f"👑 {daily_likes}/д × {d}д ({tot_likes}) • {price:.2f}с"
             else:
-                lbl = f"👑 {daily_likes}/рӯз × {d} рӯз ({tot_likes} лайк) — {price:.2f} с."
+                lbl = f"👑 {daily_likes}/р × {d}р ({tot_likes}) • {price:.2f}с"
             rows.append([{"text": lbl, "callback_data": f"vip_{daily_likes}_{d}"}])
     rows.append([{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}])
     return {"inline_keyboard": rows}
@@ -1983,7 +1983,7 @@ def webhook():
                 f"✅ <b>Оплата подтверждена!</b>\n"
                 f"💰 На ваш баланс зачислено <b>+{amount:.2f} с.</b> и <b>+{added_limit}</b> лимита.\n"
                 f"💳 Текущий баланс: <b>{new_bal:.2f} с.</b>\n"
-                f"📊 Ваш остаток лимита: <b>{new_rem}</b> / {new_tot}",
+                f"📊 Ваш остаток лимита: <b>{new_r}</b> / {new_t}",
                 build_main_keyboard(t_lang),
             )
         else:
@@ -1991,8 +1991,8 @@ def webhook():
                 int(target_uid),
                 f"✅ <b>Пулатон гузашт!</b>\n"
                 f"💰 Ба балансатон <b>+{amount:.2f} с.</b> ва лимитатон <b>+{added_limit}</b> илова шуд.\n"
-                f"💳 Баланси кунунӣ: <b>{new_bal:.2f} с.</b>\n"
-                f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_tot}",
+                f"💳 Баланси кунунӣ: <b>{new_b:.2f} с.</b>\n"
+                f"📊 Лимити боқимондаи шумо: <b>{new_r}</b> / {new_t}",
                 build_main_keyboard(t_lang),
             )
         if ref_id_str and ref_bonus > 0:

@@ -246,9 +246,9 @@ def build_like_menu_keyboard(lang: str = "tg") -> dict:
             days = calc_autolike_days(likes)
             if int(likes) == 3000:
                 label = (
-                    f"SUPER 🔥 🔄 {likes} лайков • {days}д. — {price:.2f} с."
+                    f"🔥 3000 лайков • {days}д. — {price:.2f} с."
                     if is_ru
-                    else f"SUPER 🔥 🔄 {likes} лайк • {days}р. — {price:.2f} с."
+                    else f"🔥 3000 лайк • {days}р. — {price:.2f} с."
                 )
             else:
                 label = (

@@ -29,7 +29,7 @@ MASTER_API_URL = os.environ.get("MASTER_API_URL", LIKE_SERVER_URL).strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
-REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.50"))
+REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.0"))
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
 REFERRAL_DIAMOND_BONUS = int(os.environ.get("REFERRAL_DIAMOND_BONUS", "12"))
 REFERRAL_DIAMOND_GOAL = int(os.environ.get("REFERRAL_DIAMOND_GOAL", "120"))
@@ -282,7 +282,7 @@ def build_main_keyboard(lang: str = "tg") -> dict:
                 ],
                 [
                     {"text": "👤 Мой профиль", "callback_data": "menu_profile"},
-                    {"text": "💎🔥 Алмаз Реферал", "callback_data": "menu_referral"},
+                    {"text": "Алмаз 😱", "callback_data": "menu_referral"},
                 ],
                 [
                     {"text": "📜 Правила", "callback_data": "menu_rules"},
@@ -302,7 +302,7 @@ def build_main_keyboard(lang: str = "tg") -> dict:
             ],
             [
                 {"text": "👤 Профили ман", "callback_data": "menu_profile"},
-                {"text": "💎🔥 Алмаз Реферал", "callback_data": "menu_referral"},
+                {"text": "Алмаз 😱", "callback_data": "menu_referral"},
             ],
             [
                 {"text": "📜 Қонунҳо", "callback_data": "menu_rules"},
@@ -851,7 +851,7 @@ def main_menu_text(first_name: str, tg_user_id: int, lang: str = "tg") -> str:
             f"⚡ <b>200 лайков за 10 секунд</b> (всего {PRICE_PER_200_LIKES:.2f} с.)\n"
             f"👑 <b>VIP LIKE:</b> <b>600 лайков/день</b> (до 10 дн.) и <b>1200 лайков/день</b> (до 15 дн.)!\n"
             f"🔄 <b>Авто-лайки (400–40 000):</b> каждый день лайки начисляются автоматически!\n"
-            f"🎁 <b>Бонус:</b> Приглашайте друзей — получайте <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> и <b>{pct}%</b> от их пополнений!\n\n"
+            f"🎁 <b>Бонус:</b> Приглашайте друзей — получайте <b>{pct}%</b> от их пополнений!\n\n"
             f"👇 Выберите нужный раздел:"
         )
     return (
@@ -860,7 +860,7 @@ def main_menu_text(first_name: str, tg_user_id: int, lang: str = "tg") -> str:
         f"⚡ <b>200 лайк дар 10 сония</b> (ҳамагӣ {PRICE_PER_200_LIKES:.2f} с.)\n"
         f"👑 <b>VIP LIKE:</b> <b>600 лайк/рӯз</b> (то 10 рӯз) ва <b>1200 лайк/рӯз</b> (то 15 рӯз)!\n"
         f"🔄 <b>Авто-лайк (400–40 000):</b> ҳар рӯз худкор лайк меравад!\n"
-        f"🎁 <b>Бонус:</b> Дӯстонро даъват кунед — <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ва <b>{pct}%</b> аз пуркунии онҳо гиред!\n\n"
+        f"🎁 <b>Бонус:</b> Дӯстонро даъват кунед — <b>{pct}%</b> аз пуркунии онҳо гиред!\n\n"
         f"👇 Бахши дилхоҳро интихоб кунед:"
     )
 
@@ -1838,7 +1838,7 @@ def webhook():
                     f"💎🔥 <b>Алмаз Реферал — {BOT_BRAND}</b> 🔥💎\n\n"
                     f"🚀 Зовите друзей и собирайте алмазы на прокачку:\n"
                     f"• За каждого вошедшего друга: <b>+{REFERRAL_DIAMOND_BONUS} 💎 алмазов</b> (лимит до <b>{REFERRAL_DIAMOND_GOAL} 💎</b>)!\n"
-                    f"• Дополнительно за каждого друга: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> и <b>+{pct}%</b> с пополнений!\n\n"
+                    f"• Дополнительно: <b>+{pct}%</b> с пополнений!\n\n"
                     f"📊 <b>Ваша статистика:</b>\n"
                     f"• Приглашено: <b>{ref_cnt}</b> чел.\n"
                     f"• Собрано алмазов: <b>{ref_diamonds} / {REFERRAL_DIAMOND_GOAL} 💎</b>\n"
@@ -1857,7 +1857,7 @@ def webhook():
                     f"💎🔥 <b>Алмаз Реферал — {BOT_BRAND}</b> 🔥💎\n\n"
                     f"🚀 Дӯстонро даъват кунед ва алмос ҷамъ кунед:\n"
                     f"• Барои ҳар одами даромадагӣ: <b>+{REFERRAL_DIAMOND_BONUS} 💎 алмос</b> (лимит то <b>{REFERRAL_DIAMOND_GOAL} 💎</b>)!\n"
-                    f"• Инчунин барои ҳар дӯст: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ва <b>+{pct}%</b> аз пуркунӣ!\n\n"
+                    f"• Инчунин: <b>+{pct}%</b> аз пуркунӣ!\n\n"
                     f"📊 <b>Омори шумо:</b>\n"
                     f"• Даъватшудагон: <b>{ref_cnt}</b> нафар\n"
                     f"• Алмосҳои ҷамъшуда: <b>{ref_diamonds} / {REFERRAL_DIAMOND_GOAL} 💎</b>\n"
@@ -2119,7 +2119,7 @@ def webhook():
                 f"✅ <b>Оплата подтверждена!</b>\n"
                 f"💰 На ваш баланс зачислено <b>+{amount:.2f} с.</b> и <b>+{added_limit}</b> лимита.\n"
                 f"💳 Текущий баланс: <b>{new_bal:.2f} с.</b>\n"
-                f"📊 Ваш остаток лимита: <b>{new_r}</b> / {new_t}",
+                f"📊 Ваш остаток лимита: <b>{new_rem}</b> / {new_tot}",
                 build_main_keyboard(t_lang),
             )
         else:
@@ -2127,8 +2127,8 @@ def webhook():
                 int(target_uid),
                 f"✅ <b>Пулатон гузашт!</b>\n"
                 f"💰 Ба балансатон <b>+{amount:.2f} с.</b> ва лимитатон <b>+{added_limit}</b> илова шуд.\n"
-                f"💳 Баланси кунунӣ: <b>{new_b:.2f} с.</b>\n"
-                f"📊 Лимити боқимондаи шумо: <b>{new_r}</b> / {new_t}",
+                f"💳 Баланси кунунӣ: <b>{new_bal:.2f} с.</b>\n"
+                f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_tot}",
                 build_main_keyboard(t_lang),
             )
         if ref_id_str and ref_bonus > 0:
@@ -2239,7 +2239,6 @@ def webhook():
                     f"🎉🔥 <b>Новый друг перешёл по вашей ссылке!</b>\n"
                     f"👤 Пользователь: <b>{first_name or 'Пользователь'}</b> (<code>{tg_user_id}</code>)\n"
                     f"{d_line}"
-                    f"💰 Ваше вознаграждение: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b>\n"
                     f"👥 Всего приглашённых: <b>{inviter['referrals_count']}</b>",
                     build_main_keyboard(inv_lang),
                 )
@@ -2261,7 +2260,6 @@ def webhook():
                     f"🎉🔥 <b>Дӯсти нав бо линки шумо ворид шуд!</b>\n"
                     f"👤 Корбар: <b>{first_name or 'Корбар'}</b> (<code>{tg_user_id}</code>)\n"
                     f"{d_line}"
-                    f"💰 Мукофоти шумо: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b>\n"
                     f"👥 Ҳамагӣ даъватшудагон: <b>{inviter['referrals_count']}</b>",
                     build_main_keyboard(inv_lang),
                 )

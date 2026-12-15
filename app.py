@@ -316,14 +316,29 @@ def build_back_keyboard(lang: str = "tg") -> dict:
     }
 
 
-def build_topup_keyboard(lang: str = "tg") -> dict:
+DC_PAY_BASE_URL = os.environ.get("DC_PAY_BASE_URL", "https://pay.dc.tj/").strip().rstrip("?")
+
+
+def build_dc_pay_url(card_number: str, amount: float, comment: str) -> str:
+    clean_card = "".join(ch for ch in str(card_number or "") if ch.isdigit())
+    amt_str = f"{float(amount):.2f}"
+    raw_comment = str(comment or "").strip()
+    encoded_comment = quote(raw_comment, safe="").replace("%20", "+")
+    sep = "&" if "?" in DC_PAY_BASE_URL else "?"
+    return f"{DC_PAY_BASE_URL}{sep}a={clean_card}&c={encoded_comment}&f1=133&s={amt_str}"
+
+
+def build_topup_keyboard(lang: str = "tg", amount: float = 0.0, order_code: str = "") -> dict:
     is_ru = norm_lang(lang) == "ru"
-    return {
-        "inline_keyboard": [
-            [{"text": "✅ Я оплатил" if is_ru else "✅ Пардохт кардам", "callback_data": "topup_paid"}],
-            [{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}],
-        ]
-    }
+    rows = []
+    if float(amount) > 0:
+        comment_txt = f"{BOT_BRAND} {order_code}".strip() if order_code else BOT_BRAND
+        dc_url = build_dc_pay_url(PAYMENT_CARD, float(amount), comment_txt)
+        dc_label = "🏦 Открыть Душанбе Сити" if is_ru else "🏦 Кушодани Душанбе Сити"
+        rows.append([{"text": dc_label, "url": dc_url}])
+    rows.append([{"text": "✅ Я оплатил" if is_ru else "✅ Пардохт кардам", "callback_data": "topup_paid"}])
+    rows.append([{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}])
+    return {"inline_keyboard": rows}
 
 
 def _redis_enabled() -> bool:
@@ -2280,7 +2295,7 @@ def webhook():
                 f"<code>{PAYMENT_CARD}</code>\n\n"
                 f"⚠️ Ҳангоми фиристодани пул рақами <b>Ордер</b> (<code>{order_code}</code>)-ро дар <b>Комментарий / Шарҳ</b>-и чек нависед ва чекро ба ҳамин чат фиристед 📸"
             )
-        topup_kb = build_topup_keyboard(lang)
+        topup_kb = build_topup_keyboard(lang, amount=amount, order_code=order_code)
         if PAYMENT_GUIDE_PHOTO_URL:
             send_photo(chat_id, PAYMENT_GUIDE_PHOTO_URL, caption_text, topup_kb)
         else:

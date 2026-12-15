@@ -31,6 +31,8 @@ MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.50"))
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
+REFERRAL_DIAMOND_BONUS = int(os.environ.get("REFERRAL_DIAMOND_BONUS", "12"))
+REFERRAL_DIAMOND_GOAL = int(os.environ.get("REFERRAL_DIAMOND_GOAL", "120"))
 
 PRICE_PER_200_LIKES = float(os.environ.get("PRICE_PER_200_LIKES", "2.00"))
 PRICE_PER_100_LIKES = PRICE_PER_200_LIKES / 2.0
@@ -280,7 +282,7 @@ def build_main_keyboard(lang: str = "tg") -> dict:
                 ],
                 [
                     {"text": "👤 Мой профиль", "callback_data": "menu_profile"},
-                    {"text": "👥 Реферал", "callback_data": "menu_referral"},
+                    {"text": "💎🔥 Алмаз Реферал", "callback_data": "menu_referral"},
                 ],
                 [
                     {"text": "📜 Правила", "callback_data": "menu_rules"},
@@ -300,7 +302,7 @@ def build_main_keyboard(lang: str = "tg") -> dict:
             ],
             [
                 {"text": "👤 Профили ман", "callback_data": "menu_profile"},
-                {"text": "👥 Реферал", "callback_data": "menu_referral"},
+                {"text": "💎🔥 Алмаз Реферал", "callback_data": "menu_referral"},
             ],
             [
                 {"text": "📜 Қонунҳо", "callback_data": "menu_rules"},
@@ -407,6 +409,8 @@ def _normalize_user_record(rec: dict | None) -> dict:
         "referred_by": str(rec.get("referred_by", "")).strip(),
         "referrals_count": int(rec.get("referrals_count", 0)),
         "referral_earned": round(float(rec.get("referral_earned", 0.0)), 2),
+        "referral_diamonds": int(rec.get("referral_diamonds", 0)),
+        "diamond_goal_notified": bool(rec.get("diamond_goal_notified", False)),
     }
 
 
@@ -526,6 +530,8 @@ def get_user(state: dict, tg_user_id: int) -> dict:
             "referred_by": "",
             "referrals_count": 0,
             "referral_earned": 0.0,
+            "referral_diamonds": 0,
+            "diamond_goal_notified": False,
         })
     else:
         state["users"][uid_key] = _normalize_user_record(state["users"][uid_key])
@@ -1790,14 +1796,16 @@ def webhook():
             bot_uname = get_bot_username(state)
             ref_cnt = int(user.get("referrals_count", 0))
             ref_earn = float(user.get("referral_earned", 0.0))
+            ref_diamonds = min(REFERRAL_DIAMOND_GOAL, int(user.get("referral_diamonds", 0)))
             pct = int(round(REFERRAL_TOPUP_PERCENT * 100))
+            goal_reached = ref_diamonds >= REFERRAL_DIAMOND_GOAL
 
             if bot_uname:
                 ref_link = f"https://t.me/{bot_uname}?start={tg_user_id}"
                 share_text = (
-                    f"🔥 Получай быстрые лайки Free Fire в {BOT_BRAND}! Переходи по ссылке: {ref_link}"
+                    f"💎🔥 Забирай алмазы и лайки Free Fire в {BOT_BRAND}! Заходи по ссылке: {ref_link}"
                     if is_ru
-                    else f"🔥 Дар {BOT_BRAND} лайки фаврии Free Fire гир! Бо ин линк даро: {ref_link}"
+                    else f"💎🔥 Дар {BOT_BRAND} алмос ва лайки Free Fire гир! Бо ин линк даро: {ref_link}"
                 )
                 share_url = f"https://t.me/share/url?url={quote(ref_link)}&text={quote(share_text)}"
                 ref_kb = {
@@ -1820,27 +1828,46 @@ def webhook():
                 )
 
             if is_ru:
+                claim_note = (
+                    "\n\n🎉🔥 <b>Вы достигли лимита 120 алмазов!</b>\n"
+                    "Пожалуйста, отправьте сюда ваш <b>ID аккаунта Free Fire</b> вместе с <b>ником (именем аккаунта)</b>!"
+                    if goal_reached
+                    else ""
+                )
                 msg = (
-                    f"👥 <b>Реферальная программа {BOT_BRAND}</b>\n\n"
-                    f"🎁 Приглашайте друзей в бота и получайте вознаграждение:\n"
-                    f"• За каждого нового друга: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> на баланс!\n"
-                    f"• С каждого пополнения баланса друга: <b>+{pct}%</b> бонус!\n\n"
+                    f"💎🔥 <b>Алмаз Реферал — {BOT_BRAND}</b> 🔥💎\n\n"
+                    f"🚀 Зовите друзей и собирайте алмазы на прокачку:\n"
+                    f"• За каждого вошедшего друга: <b>+{REFERRAL_DIAMOND_BONUS} 💎 алмазов</b> (лимит до <b>{REFERRAL_DIAMOND_GOAL} 💎</b>)!\n"
+                    f"• Дополнительно за каждого друга: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> и <b>+{pct}%</b> с пополнений!\n\n"
                     f"📊 <b>Ваша статистика:</b>\n"
                     f"• Приглашено: <b>{ref_cnt}</b> чел.\n"
-                    f"• Общий доход: <b>{ref_earn:.2f} с.</b>\n\n"
+                    f"• Собрано алмазов: <b>{ref_diamonds} / {REFERRAL_DIAMOND_GOAL} 💎</b>\n"
+                    f"• Доход с баланса: <b>{ref_earn:.2f} с.</b>"
+                    f"{claim_note}\n\n"
                     f"{link_block}"
                 )
             else:
+                claim_note = (
+                    "\n\n🎉🔥 <b>Шумо ба лимити 120 алмос расидед!</b>\n"
+                    "Лутфан <b>ID-и акаунти худро</b> якҷоя бо <b>номи акаунтатон (ник)</b> ба ҳамин чат равон кунед!"
+                    if goal_reached
+                    else ""
+                )
                 msg = (
-                    f"👥 <b>Барномаи рефералии {BOT_BRAND}</b>\n\n"
-                    f"🎁 Дӯстони худро ба бот даъват кунед ва мукофот гиред:\n"
-                    f"• Барои ҳар дӯсти нав: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ба баланс!\n"
-                    f"• Аз ҳар пуркунии баланси дӯстатон: <b>+{pct}%</b> бонус!\n\n"
+                    f"💎🔥 <b>Алмаз Реферал — {BOT_BRAND}</b> 🔥💎\n\n"
+                    f"🚀 Дӯстонро даъват кунед ва алмос ҷамъ кунед:\n"
+                    f"• Барои ҳар одами даромадагӣ: <b>+{REFERRAL_DIAMOND_BONUS} 💎 алмос</b> (лимит то <b>{REFERRAL_DIAMOND_GOAL} 💎</b>)!\n"
+                    f"• Инчунин барои ҳар дӯст: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b> ва <b>+{pct}%</b> аз пуркунӣ!\n\n"
                     f"📊 <b>Омори шумо:</b>\n"
                     f"• Даъватшудагон: <b>{ref_cnt}</b> нафар\n"
-                    f"• Даромади умумӣ: <b>{ref_earn:.2f} с.</b>\n\n"
+                    f"• Алмосҳои ҷамъшуда: <b>{ref_diamonds} / {REFERRAL_DIAMOND_GOAL} 💎</b>\n"
+                    f"• Даромади балансӣ: <b>{ref_earn:.2f} с.</b>"
+                    f"{claim_note}\n\n"
                     f"{link_block}"
                 )
+            if goal_reached and not user.get("step"):
+                user["step"] = "waiting_diamond_claim"
+                save_state(state)
             edit_message(chat_id, cq_msg_id, msg, ref_kb)
             return "ok", 200
 
@@ -2175,6 +2202,24 @@ def webhook():
             inviter = get_user(state, int(ref_param))
             inv_lang = norm_lang(inviter.get("lang", "tg"))
             inviter["referrals_count"] = int(inviter.get("referrals_count", 0)) + 1
+            prev_diamonds = min(REFERRAL_DIAMOND_GOAL, int(inviter.get("referral_diamonds", 0)))
+            added_diamonds = 0
+            if prev_diamonds < REFERRAL_DIAMOND_GOAL and REFERRAL_DIAMOND_BONUS > 0:
+                new_diamonds = min(REFERRAL_DIAMOND_GOAL, prev_diamonds + REFERRAL_DIAMOND_BONUS)
+                added_diamonds = max(0, new_diamonds - prev_diamonds)
+                inviter["referral_diamonds"] = new_diamonds
+            else:
+                new_diamonds = prev_diamonds
+
+            reached_120_now = (
+                prev_diamonds < REFERRAL_DIAMOND_GOAL
+                and new_diamonds >= REFERRAL_DIAMOND_GOAL
+                and not bool(inviter.get("diamond_goal_notified", False))
+            )
+            if reached_120_now:
+                inviter["diamond_goal_notified"] = True
+                inviter["step"] = "waiting_diamond_claim"
+
             if REFERRAL_BONUS_SOMONI > 0:
                 inviter["balance"] = round(float(inviter.get("balance", 0.0)) + REFERRAL_BONUS_SOMONI, 2)
                 inviter["referral_earned"] = round(float(inviter.get("referral_earned", 0.0)) + REFERRAL_BONUS_SOMONI, 2)
@@ -2183,23 +2228,48 @@ def webhook():
                     inviter["limit_total"] = int(inviter.get("limit_total", 0)) + add_inv_lim
             save_state(state)
 
-            if REFERRAL_BONUS_SOMONI > 0:
-                if inv_lang == "ru":
+            if inv_lang == "ru":
+                d_line = (
+                    f"💎 Алмазы: <b>+{added_diamonds} 💎</b> (всего: <b>{new_diamonds} / {REFERRAL_DIAMOND_GOAL} 💎</b>)\n"
+                    if added_diamonds > 0
+                    else f"💎 Лимит алмазов: <b>{new_diamonds} / {REFERRAL_DIAMOND_GOAL} 💎</b> (максимум достигнут)\n"
+                )
+                send_message(
+                    int(ref_param),
+                    f"🎉🔥 <b>Новый друг перешёл по вашей ссылке!</b>\n"
+                    f"👤 Пользователь: <b>{first_name or 'Пользователь'}</b> (<code>{tg_user_id}</code>)\n"
+                    f"{d_line}"
+                    f"💰 Ваше вознаграждение: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b>\n"
+                    f"👥 Всего приглашённых: <b>{inviter['referrals_count']}</b>",
+                    build_main_keyboard(inv_lang),
+                )
+                if reached_120_now:
                     send_message(
                         int(ref_param),
-                        f"🎉 <b>Новый друг перешёл по вашей ссылке!</b>\n"
-                        f"👤 Пользователь: <b>{first_name or 'Пользователь'}</b> (<code>{tg_user_id}</code>)\n"
-                        f"💰 Ваше вознаграждение: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b>\n"
-                        f"👥 Всего приглашённых: <b>{inviter['referrals_count']}</b>",
+                        f"💎🎉🔥 <b>Поздравляем! Вы достигли {REFERRAL_DIAMOND_GOAL} алмазов по рефералу!</b>\n"
+                        f"Пожалуйста, отправьте сюда ваш <b>ID аккаунта</b> вместе с <b>именем вашего аккаунта (ником)</b>!",
                         build_main_keyboard(inv_lang),
                     )
-                else:
+            else:
+                d_line = (
+                    f"💎 Алмос: <b>+{added_diamonds} 💎</b> (ҳамагӣ: <b>{new_diamonds} / {REFERRAL_DIAMOND_GOAL} 💎</b>)\n"
+                    if added_diamonds > 0
+                    else f"💎 Лимити алмос: <b>{new_diamonds} / {REFERRAL_DIAMOND_GOAL} 💎</b> (ба лимит расидааст)\n"
+                )
+                send_message(
+                    int(ref_param),
+                    f"🎉🔥 <b>Дӯсти нав бо линки шумо ворид шуд!</b>\n"
+                    f"👤 Корбар: <b>{first_name or 'Корбар'}</b> (<code>{tg_user_id}</code>)\n"
+                    f"{d_line}"
+                    f"💰 Мукофоти шумо: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b>\n"
+                    f"👥 Ҳамагӣ даъватшудагон: <b>{inviter['referrals_count']}</b>",
+                    build_main_keyboard(inv_lang),
+                )
+                if reached_120_now:
                     send_message(
                         int(ref_param),
-                        f"🎉 <b>Дӯсти нав бо линки шумо ворид шуд!</b>\n"
-                        f"👤 Корбар: <b>{first_name or 'Корбар'}</b> (<code>{tg_user_id}</code>)\n"
-                        f"💰 Мукофоти шумо: <b>+{REFERRAL_BONUS_SOMONI:.2f} с.</b>\n"
-                        f"👥 Ҳамагӣ даъватшудагон: <b>{inviter['referrals_count']}</b>",
+                        f"💎🎉🔥 <b>Табрик! Шумо дар реферал ба {REFERRAL_DIAMOND_GOAL} алмос расидед!</b>\n"
+                        f"Лутфан <b>ID-и худро</b> равон кунед бо <b>номи акаунтатон</b>!",
                         build_main_keyboard(inv_lang),
                     )
         else:
@@ -2362,6 +2432,42 @@ def webhook():
             else f"📸 Лутфан скриншот ё чеки пардохтро (бо ордери <code>{order_code}</code> дар комментарий) ба ҳамин чат фиристед ё <b>«✅ Пардохт кардам»</b>-ро пахш кунед:"
         )
         send_message(chat_id, msg, topup_kb)
+        return "ok", 200
+
+    if user.get("step") == "waiting_diamond_claim":
+        if not text and not has_media:
+            msg = (
+                "❌ Пожалуйста, отправьте ID вашего аккаунта и имя аккаунта (ник):"
+                if is_ru
+                else "❌ Лутфан ID-и худро ва номи акаунтатонро равон кунед:"
+            )
+            send_message(chat_id, msg, back_kb)
+            return "ok", 200
+
+        ref_diamonds = min(REFERRAL_DIAMOND_GOAL, int(user.get("referral_diamonds", 0)))
+        if ADMIN_ID and ADMIN_ID.isdigit():
+            user_tag = f" (@{username})" if username else ""
+            admin_msg = (
+                f"💎🎉 <b>Дархости гирифтани {ref_diamonds} алмос (Реферал)!</b>\n"
+                f"👤 Корбар: {first_name}{user_tag} (<code>{tg_user_id}</code>)\n"
+                f"💎 Алмос: <b>{ref_diamonds} / {REFERRAL_DIAMOND_GOAL}</b>\n"
+                f"📝 <b>ID ва номи акаунт:</b> {text or '[расм/медиа]'}\n"
+                f"Барои ҷавоб: <code>/reply {tg_user_id} Алмосҳо фиристода шуданд!</code>"
+            )
+            send_message(int(ADMIN_ID), admin_msg, build_main_keyboard("tg"))
+            if not text and message_id:
+                forward_message(int(ADMIN_ID), chat_id, message_id)
+
+        user["step"] = None
+        save_state(state)
+        done_msg = (
+            f"✅ <b>Данные отправлены!</b>\n"
+            f"Ваш ID и имя аккаунта переданы администратору для начисления <b>{ref_diamonds} 💎 алмазов</b>."
+            if is_ru
+            else f"✅ <b>Маълумотатон фиристода шуд!</b>\n"
+            f"ID ва номи акаунтатон барои додани <b>{ref_diamonds} 💎 алмос</b> ба админ равон шуд."
+        )
+        send_message(chat_id, done_msg, main_kb)
         return "ok", 200
 
     if user.get("step") == "waiting_ff_uid":

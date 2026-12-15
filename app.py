@@ -332,7 +332,7 @@ def build_topup_keyboard(lang: str = "tg", amount: float = 0.0, order_code: str 
     is_ru = norm_lang(lang) == "ru"
     rows = []
     if float(amount) > 0:
-        comment_txt = f"{BOT_BRAND} {order_code}".strip() if order_code else BOT_BRAND
+        comment_txt = str(order_code).strip()
         dc_url = build_dc_pay_url(PAYMENT_CARD, float(amount), comment_txt)
         dc_label = "🏦 Открыть Душанбе Сити" if is_ru else "🏦 Кушодани Душанбе Сити"
         rows.append([{"text": dc_label, "url": dc_url}])

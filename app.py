@@ -108,17 +108,18 @@ def norm_lang(lang: str | None) -> str:
     return "ru" if str(lang or "").strip().lower() == "ru" else "tg"
 
 
+LARGE_PKG_DISCOUNT = 0.3795
+
+
 def calc_package_price(likes: int) -> float:
     n_likes = int(likes)
-    if n_likes <= 2000:
+    if n_likes == 3000:
+        return 25.40
+    if n_likes <= 200:
         return round((n_likes / 200.0) * PRICE_PER_200_LIKES, 2)
-    base_price = (n_likes / 200.0) * PRICE_PER_200_LIKES
-    if n_likes >= HIGH_DISCOUNT_MIN_LIKES and HIGH_DISCOUNT_PERCENT > 0:
-        return round(base_price * (1.0 - HIGH_DISCOUNT_PERCENT), 2)
-    if DISCOUNT_MIN_LIKES <= n_likes <= DISCOUNT_MAX_LIKES:
-        discounted = base_price * (1.0 - max(0.0, DISCOUNT_PERCENT))
-        reduced = discounted * (1.0 - max(0.0, EXTRA_REDUCTION_PERCENT))
-        return round(reduced, 2)
+    base_price = (n_likes / 200.0) * 1.90
+    if n_likes >= 5000:
+        return round(base_price * (1.0 - LARGE_PKG_DISCOUNT), 2)
     return round(base_price, 2)
 
 
@@ -243,11 +244,18 @@ def build_like_menu_keyboard(lang: str = "tg") -> dict:
         price = calc_package_price(likes)
         if is_autolike_package(likes):
             days = calc_autolike_days(likes)
-            label = (
-                f"🔄 {likes} лайков • {days}д. — {price:.2f} с."
-                if is_ru
-                else f"🔄 {likes} лайк • {days}р. — {price:.2f} с."
-            )
+            if int(likes) == 3000:
+                label = (
+                    f"SUPER 🔥 🔄 {likes} лайков • {days}д. — {price:.2f} с."
+                    if is_ru
+                    else f"SUPER 🔥 🔄 {likes} лайк • {days}р. — {price:.2f} с."
+                )
+            else:
+                label = (
+                    f"🔄 {likes} лайков • {days}д. — {price:.2f} с."
+                    if is_ru
+                    else f"🔄 {likes} лайк • {days}р. — {price:.2f} с."
+                )
         else:
             label = (
                 f"⚡ {likes} лайков • 1д. — {price:.2f} с."

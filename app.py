@@ -438,11 +438,18 @@ def _normalize_state(data: dict | None) -> dict:
     raw_jobs = data.get("auto_like_jobs", [])
     norm_jobs = raw_jobs if isinstance(raw_jobs, list) else []
 
+    raw_seen_refs = data.get("seen_referral_users", {}) if isinstance(data.get("seen_referral_users"), dict) else {}
+    norm_seen_refs = {}
+    for k_uid, v_ref in raw_seen_refs.items():
+        if str(k_uid).strip():
+            norm_seen_refs[str(k_uid).strip()] = str(v_ref).strip()
+
     return {
         "reseller_used": int(data.get("reseller_used", 0)),
         "order_counter": int(data.get("order_counter", 1000)),
         "bot_username": str(data.get("bot_username", "")).strip().lstrip("@"),
         "users": norm_users,
+        "seen_referral_users": norm_seen_refs,
         "api_clients": data.get("api_clients", {}) if isinstance(data.get("api_clients"), dict) else {},
         "uid_like_cooldowns": norm_cd,
         "auto_like_jobs": norm_jobs,
@@ -2191,14 +2198,20 @@ def webhook():
 
         user["step"] = None
 
+        seen_refs = state.setdefault("seen_referral_users", {})
+        uid_str = str(tg_user_id)
+        already_counted_ref = uid_str in seen_refs
+
         if (
             is_new_user
+            and not already_counted_ref
             and not user.get("referred_by")
             and ref_param.isdigit()
-            and ref_param != str(tg_user_id)
+            and ref_param != uid_str
             and ref_param in state.get("users", {})
         ):
             user["referred_by"] = ref_param
+            seen_refs[uid_str] = ref_param
             inviter = get_user(state, int(ref_param))
             inv_lang = norm_lang(inviter.get("lang", "tg"))
             inviter["referrals_count"] = int(inviter.get("referrals_count", 0)) + 1
@@ -2271,6 +2284,8 @@ def webhook():
                         build_main_keyboard(inv_lang),
                     )
         else:
+            if user.get("referred_by") and uid_str not in seen_refs:
+                seen_refs[uid_str] = str(user.get("referred_by"))
             save_state(state)
 
         clear_bottom_keyboard(chat_id)

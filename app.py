@@ -107,10 +107,13 @@ def norm_lang(lang: str | None) -> str:
 
 
 def calc_package_price(likes: int) -> float:
-    base_price = (int(likes) / 200.0) * PRICE_PER_200_LIKES
-    if int(likes) >= HIGH_DISCOUNT_MIN_LIKES and HIGH_DISCOUNT_PERCENT > 0:
+    n_likes = int(likes)
+    if n_likes <= 2000:
+        return round((n_likes / 200.0) * PRICE_PER_200_LIKES, 2)
+    base_price = (n_likes / 200.0) * PRICE_PER_200_LIKES
+    if n_likes >= HIGH_DISCOUNT_MIN_LIKES and HIGH_DISCOUNT_PERCENT > 0:
         return round(base_price * (1.0 - HIGH_DISCOUNT_PERCENT), 2)
-    if DISCOUNT_MIN_LIKES <= int(likes) <= DISCOUNT_MAX_LIKES:
+    if DISCOUNT_MIN_LIKES <= n_likes <= DISCOUNT_MAX_LIKES:
         discounted = base_price * (1.0 - max(0.0, DISCOUNT_PERCENT))
         reduced = discounted * (1.0 - max(0.0, EXTRA_REDUCTION_PERCENT))
         return round(reduced, 2)

@@ -481,28 +481,51 @@ def _save_file_state(state: dict) -> None:
         json.dump(state, f, ensure_ascii=False)
 
 
+
+_STATE_LOCK = threading.RLock()
+_USER_ACTION_TS: dict[str, float] = {}
+USER_ACTION_COOLDOWN_SEC = float(os.environ.get("USER_ACTION_COOLDOWN_SEC", "0.8"))
+
+
+def _is_rate_limited_user(tg_user_id: int | str | None) -> bool:
+    if USER_ACTION_COOLDOWN_SEC <= 0 or tg_user_id is None:
+        return False
+    uid_s = str(tg_user_id).strip()
+    if not uid_s:
+        return False
+    now = time.time()
+    with _STATE_LOCK:
+        prev = _USER_ACTION_TS.get(uid_s, 0.0)
+        if (now - prev) < USER_ACTION_COOLDOWN_SEC:
+            return True
+        _USER_ACTION_TS[uid_s] = now
+        return False
+
+
 def load_state() -> dict:
-    if _redis_enabled():
-        try:
-            raw = _redis_get(REDIS_STATE_KEY)
-            if raw:
-                data = json.loads(raw) if isinstance(raw, str) else raw
-                return _normalize_state(data)
-            return _load_file_state()
-        except Exception:
-            return _load_file_state()
-    return _load_file_state()
+    with _STATE_LOCK:
+        if _redis_enabled():
+            try:
+                raw = _redis_get(REDIS_STATE_KEY)
+                if raw:
+                    data = json.loads(raw) if isinstance(raw, str) else raw
+                    return _normalize_state(data)
+                return _load_file_state()
+            except Exception:
+                return _load_file_state()
+        return _load_file_state()
 
 
 def save_state(state: dict) -> None:
-    payload = _normalize_state(state)
-    if _redis_enabled():
-        try:
-            _redis_set(REDIS_STATE_KEY, json.dumps(payload, ensure_ascii=False))
-            return
-        except Exception:
-            pass
-    _save_file_state(payload)
+    with _STATE_LOCK:
+        payload = _normalize_state(state)
+        if _redis_enabled():
+            try:
+                _redis_set(REDIS_STATE_KEY, json.dumps(payload, ensure_ascii=False))
+                return
+            except Exception:
+                pass
+        _save_file_state(payload)
 
 
 def get_bot_username(state: dict) -> str:
@@ -1443,19 +1466,73 @@ def reseller_api():
             "remaining": 0,
         }), 429
 
-    api_res = call_master_api(ff_uid)
-    if not isinstance(api_res, dict) or "error" in api_res:
+    req_count_raw = (request.values.get("count") or request.values.get("reqs") or "").strip()
+    if req_count_raw.isdigit():
+        desired_calls = max(1, int(req_count_raw))
+    else:
+        desired_calls = 2 if client_remaining >= 2 else 1
+
+    calls_to_make = min(desired_calls, client_remaining)
+
+    if calls_to_make == 1:
+        raw_results = [call_master_api(ff_uid)]
+    else:
+        with ThreadPoolExecutor(max_workers=calls_to_make) as executor:
+            futs = [executor.submit(call_master_api, ff_uid) for _ in range(calls_to_make)]
+            raw_results = [fut.result() for fut in futs]
+
+    success_calls = 0
+    total_likes_given = 0
+    first_before: int | None = None
+    last_after: int | None = None
+    player_nickname = ""
+    player_level = None
+    player_region = "RU"
+    last_error = ""
+
+    for api_res in raw_results:
+        if isinstance(api_res, dict) and "error" not in api_res:
+            b_val = _extract_likes_before(api_res)
+            a_val = _extract_likes_after(api_res)
+            s_val = _extract_likes_sent(api_res, b_val, a_val)
+
+            nick_val = _extract_player_nickname(api_res)
+            if nick_val and not player_nickname:
+                player_nickname = nick_val
+            if "PlayerLevel" in api_res and api_res["PlayerLevel"] is not None:
+                player_level = api_res["PlayerLevel"]
+            player_region = _extract_player_region(api_res)
+
+            if b_val is not None and (first_before is None or b_val < first_before):
+                first_before = b_val
+            if a_val is not None and (last_after is None or a_val > last_after):
+                last_after = a_val
+
+            if s_val > 0:
+                success_calls += 1
+                total_likes_given += s_val
+            elif not last_error:
+                last_error = str(api_res.get("message") or "Likes not sent (possibly 24h ID limit)")
+        elif not last_error:
+            last_error = str(api_res.get("error") if isinstance(api_res, dict) else "Upstream API error")
+
+    if first_before is not None and total_likes_given > 0:
+        calc_after = first_before + total_likes_given
+        if last_after is None or calc_after > last_after:
+            last_after = calc_after
+
+    if success_calls <= 0 or total_likes_given <= 0:
         return jsonify({
             "status": "error",
-            "error": api_res.get("error", "Upstream API error") if isinstance(api_res, dict) else "Upstream API error",
+            "error": last_error or "Upstream API error",
         }), 502
 
     recent_hits.append(now_ts)
     rate_log[rate_key] = recent_hits
-    client_info["used"] = client_used + 1
+    client_info["used"] = client_used + success_calls
     api_clients[client_key] = client_info
     state["api_clients"] = api_clients
-    state["reseller_used"] = int(state.get("reseller_used", 0)) + 1
+    state["reseller_used"] = int(state.get("reseller_used", 0)) + success_calls
     save_state(state)
 
     new_client_remaining = max(0, client_limit - int(client_info["used"]))
@@ -1463,12 +1540,13 @@ def reseller_api():
     return jsonify({
         "status": "success",
         "uid": ff_uid,
-        "LikesGivenByAPI": api_res.get("LikesGivenByAPI", 0),
-        "LikesbeforeCommand": api_res.get("LikesbeforeCommand"),
-        "LikesafterCommand": api_res.get("LikesafterCommand"),
-        "PlayerNickname": api_res.get("PlayerNickname"),
-        "PlayerLevel": api_res.get("PlayerLevel"),
-        "PlayerRegion": api_res.get("PlayerRegion"),
+        "LikesGivenByAPI": total_likes_given,
+        "LikesbeforeCommand": first_before,
+        "LikesafterCommand": last_after,
+        "PlayerNickname": player_nickname,
+        "PlayerLevel": player_level,
+        "PlayerRegion": player_region,
+        "requests_used": success_calls,
         "client_limit": client_limit,
         "client_used": int(client_info["used"]),
         "client_remaining": new_client_remaining,
@@ -1644,6 +1722,8 @@ def webhook():
         cq_msg_id = cq_msg.get("message_id")
 
         answer_callback(cq_id)
+        if _is_rate_limited_user(tg_user_id):
+            return "ok", 200
 
         state = load_state()
         user = get_user(state, tg_user_id)
@@ -2101,6 +2181,9 @@ def webhook():
     message_id = message.get("message_id")
     text = (message.get("text") or "").strip()
     has_media = bool(message.get("photo") or message.get("document"))
+
+    if not text.startswith("/") and _is_rate_limited_user(tg_user_id):
+        return "ok", 200
 
     state = load_state()
     is_new_user = str(tg_user_id) not in state.get("users", {})

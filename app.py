@@ -408,7 +408,6 @@ def _normalize_user_record(rec: dict | None) -> dict:
         "limit_used": max(0, lim_used),
         "orders_count": int(rec.get("orders_count", 0)),
         "step": rec.get("step"),
-        "pending_ff_uid": str(rec.get("pending_ff_uid", "")).strip(),
         "pending_likes": int(rec.get("pending_likes", 0)),
         "pending_price": float(rec.get("pending_price", 0.0)),
         "pending_reqs": int(rec.get("pending_reqs", 0)),
@@ -481,6 +480,7 @@ def _load_file_state() -> dict:
 def _save_file_state(state: dict) -> None:
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False)
+
 
 
 _STATE_LOCK = threading.RLock()
@@ -562,7 +562,6 @@ def get_user(state: dict, tg_user_id: int) -> dict:
             "limit_used": 0,
             "orders_count": 0,
             "step": None,
-            "pending_ff_uid": "",
             "pending_likes": 0,
             "pending_price": 0.0,
             "pending_reqs": 0,
@@ -935,14 +934,6 @@ def _extract_player_nickname(data: dict) -> str:
         if val is not None and str(val).strip():
             return str(val).strip()
     return ""
-
-
-def _extract_player_level(data: dict) -> str:
-    for k in ("PlayerLevel", "player_level", "level", "Level"):
-        val = data.get(k)
-        if val is not None and str(val).strip():
-            return str(val).strip()
-    return "—"
 
 
 def _extract_player_region(data: dict) -> str:
@@ -1758,43 +1749,8 @@ def webhook():
         back_kb = build_back_keyboard(lang)
         save_state(state)
 
-        if data == "confirm_ff_uid_send":
-            ff_uid = str(user.get("pending_ff_uid") or "").strip()
-            if not ff_uid.isdigit():
-                user["step"] = None
-                save_state(state)
-                edit_message(
-                    chat_id,
-                    cq_msg_id,
-                    main_menu_text(first_name, tg_user_id, lang),
-                    main_kb,
-                )
-                return "ok", 200
-
-            likes = int(user.get("pending_likes", 200))
-            price = float(user.get("pending_price", calc_package_price(200)))
-            v_daily = int(user.get("pending_vip_daily", 0))
-            v_days = int(user.get("pending_vip_days", 0))
-            if v_daily > 0 and v_days > 0:
-                needed_reqs = calc_vip_total_reqs(v_daily, v_days)
-            else:
-                needed_reqs = int(user.get("pending_reqs", 0)) or calc_package_reqs(likes)
-
-            user["pending_ff_uid"] = ""
-            user["step"] = None
-            save_state(state)
-            edit_message(
-                chat_id,
-                cq_msg_id,
-                "⏳ Лайк фиристода шуда истодааст..." if not is_ru else "⏳ Отправка лайков...",
-                {"inline_keyboard": []},
-            )
-            execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
-            return "ok", 200
-
         if data == "back_main":
             user["step"] = None
-            user["pending_ff_uid"] = ""
             save_state(state)
             edit_message(chat_id, cq_msg_id, main_menu_text(first_name, tg_user_id, lang), main_kb)
             return "ok", 200
@@ -1906,7 +1862,6 @@ def webhook():
                     v_price = calc_vip_price(v_daily, v_days)
                     v_reqs = calc_vip_total_reqs(v_daily, v_days)
                     user["step"] = "waiting_ff_uid"
-                    user["pending_ff_uid"] = ""
                     user["pending_likes"] = tot_likes
                     user["pending_price"] = v_price
                     user["pending_reqs"] = v_reqs
@@ -1933,7 +1888,6 @@ def webhook():
                 pkg_price = calc_package_price(selected_likes)
                 pkg_reqs = calc_package_reqs(selected_likes)
                 user["step"] = "waiting_ff_uid"
-                user["pending_ff_uid"] = ""
                 user["pending_likes"] = selected_likes
                 user["pending_price"] = pkg_price
                 user["pending_reqs"] = pkg_reqs
@@ -2252,7 +2206,7 @@ def webhook():
                 chat_id,
                 "⚠️ Истифодаи дуруст:\n"
                 "<code>/setlimit CLIENT_7942_FF 50</code>\n"
-                "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code>)",
+                "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code> ё пурра хориҷ кардан: <code>/dellimit CLIENT_7942_FF</code>)",
                 main_kb,
             )
             return "ok", 200
@@ -2303,6 +2257,51 @@ def webhook():
             lines.append(f"• <code>{k}</code> — боқимонда: <b>{rem}</b> (истифода: {usd}/{lim})")
 
         send_message(chat_id, "\n".join(lines), main_kb)
+        return "ok", 200
+
+    if text.startswith("/dellimit"):
+        if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
+            send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", main_kb)
+            return "ok", 200
+
+        parts = text.split()
+        if len(parts) != 2:
+            send_message(
+                chat_id,
+                "⚠️ Истифодаи дуруст:\n"
+                "<code>/dellimit CLIENT_2</code>",
+                main_kb,
+            )
+            return "ok", 200
+
+        c_key = parts[1].strip()
+        api_clients = state.get("api_clients", {})
+        existed = c_key in api_clients
+        if existed:
+            api_clients.pop(c_key, None)
+            state["api_clients"] = api_clients
+
+        rate_log = state.get("api_rate_log", {})
+        if isinstance(rate_log, dict):
+            keys_to_del = [rk for rk in rate_log if rk == c_key or rk.startswith(f"{c_key}:")]
+            for rk in keys_to_del:
+                rate_log.pop(rk, None)
+            state["api_rate_log"] = rate_log
+
+        save_state(state)
+        if existed:
+            send_message(
+                chat_id,
+                f"🗑 Реселлер <code>{c_key}</code> пурра аз рӯйхати API хориҷ карда шуд!\n"
+                f"Акнун бо калиди <code>{c_key}</code> ҳеҷ дархосте қабул намешавад.",
+                main_kb,
+            )
+        else:
+            send_message(
+                chat_id,
+                f"ℹ️ Калиди <code>{c_key}</code> дар рӯйхати API ёфт нашуд.",
+                main_kb,
+            )
         return "ok", 200
 
     if text.startswith("/addbal"):
@@ -2360,7 +2359,7 @@ def webhook():
                 f"✅ <b>Оплата подтверждена!</b>\n"
                 f"💰 На ваш баланс зачислено <b>+{amount:.2f} с.</b> и <b>+{added_limit}</b> лимита.\n"
                 f"💳 Текущий баланс: <b>{new_bal:.2f} с.</b>\n"
-                f"📊 Ваш остаток лимита: <b>{new_r}</b> / {new_t}".replace("new_r", "new_rem").replace("new_t", "new_tot"),
+                f"📊 Ваш остаток лимита: <b>{new_rem}</b> / {new_tot}",
                 build_main_keyboard(t_lang),
             )
         else:
@@ -2431,7 +2430,6 @@ def webhook():
                 ref_param = ref_param[4:]
 
         user["step"] = None
-        user["pending_ff_uid"] = ""
 
         seen_refs = state.setdefault("seen_referral_users", {})
         uid_str = str(tg_user_id)
@@ -2662,55 +2660,16 @@ def webhook():
             return "ok", 200
 
         ff_uid = text
-        api_info = call_master_api(ff_uid)
-        if not isinstance(api_info, dict) or "error" in api_info:
-            err_txt = api_info.get("error") if isinstance(api_info, dict) else ("Хатогӣ ҳангоми санҷиши ID" if not is_ru else "Ошибка при проверке ID")
-            send_message(
-                chat_id,
-                f"⚠️ <b>Маълумоти ID ёфт нашуд</b>\nСабаб: <code>{err_txt}</code>"
-                if not is_ru
-                else f"⚠️ <b>Не удалось проверить ID</b>\nПричина: <code>{err_txt}</code>",
-                back_kb,
-            )
-            return "ok", 200
+        likes = int(user.get("pending_likes", 200))
+        price = float(user.get("pending_price", calc_package_price(200)))
+        v_daily = int(user.get("pending_vip_daily", 0))
+        v_days = int(user.get("pending_vip_days", 0))
+        if v_daily > 0 and v_days > 0:
+            needed_reqs = calc_vip_total_reqs(v_daily, v_days)
+        else:
+            needed_reqs = int(user.get("pending_reqs", 0)) or calc_package_reqs(likes)
 
-        nick_txt = _extract_player_nickname(api_info) or "—"
-        lvl_txt = _extract_player_level(api_info)
-
-        user["pending_ff_uid"] = ff_uid
-        user["step"] = "confirm_ff_uid"
-        save_state(state)
-
-        confirm_uid_kb = {
-            "inline_keyboard": [
-                [
-                    {
-                        "text": "✅ Тасдиқ ва фиристодан" if not is_ru else "✅ Подтвердить и отправить",
-                        "callback_data": "confirm_ff_uid_send",
-                    }
-                ],
-                [
-                    {
-                        "text": "❌ Бекор кардан" if not is_ru else "❌ Отмена",
-                        "callback_data": "back_main",
-                    }
-                ],
-            ]
-        }
-        info_msg = (
-            f"🔎 <b>Санҷиши аккаунт:</b>\n"
-            f"🆔 UID: <code>{ff_uid}</code>\n"
-            f"👤 Номи корбар: <b>{nick_txt}</b>\n"
-            f"📊 Левел: <b>{lvl_txt}</b>\n\n"
-            f"Барои фиристодани лайк тугмаро пахш кунед:"
-            if not is_ru
-            else f"🔎 <b>Проверка аккаунта:</b>\n"
-            f"🆔 UID: <code>{ff_uid}</code>\n"
-            f"👤 Ник игрока: <b>{nick_txt}</b>\n"
-            f"📊 Уровень: <b>{lvl_txt}</b>\n\n"
-            f"Нажмите кнопку для отправки лайков:"
-        )
-        send_message(chat_id, info_msg, confirm_uid_kb)
+        execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
         return "ok", 200
 
     return "ok", 200

@@ -2206,7 +2206,7 @@ def webhook():
                 chat_id,
                 "⚠️ Истифодаи дуруст:\n"
                 "<code>/setlimit CLIENT_7942_FF 50</code>\n"
-                "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code>)",
+                "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code> ё пурра хориҷ кардан: <code>/dellimit CLIENT_7942_FF</code>)",
                 main_kb,
             )
             return "ok", 200
@@ -2257,6 +2257,51 @@ def webhook():
             lines.append(f"• <code>{k}</code> — боқимонда: <b>{rem}</b> (истифода: {usd}/{lim})")
 
         send_message(chat_id, "\n".join(lines), main_kb)
+        return "ok", 200
+
+    if text.startswith("/dellimit"):
+        if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
+            send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", main_kb)
+            return "ok", 200
+
+        parts = text.split()
+        if len(parts) != 2:
+            send_message(
+                chat_id,
+                "⚠️ Истифодаи дуруст:\n"
+                "<code>/dellimit CLIENT_2</code>",
+                main_kb,
+            )
+            return "ok", 200
+
+        c_key = parts[1].strip()
+        api_clients = state.get("api_clients", {})
+        existed = c_key in api_clients
+        if existed:
+            api_clients.pop(c_key, None)
+            state["api_clients"] = api_clients
+
+        rate_log = state.get("api_rate_log", {})
+        if isinstance(rate_log, dict):
+            keys_to_del = [rk for rk in rate_log if rk == c_key or rk.startswith(f"{c_key}:")]
+            for rk in keys_to_del:
+                rate_log.pop(rk, None)
+            state["api_rate_log"] = rate_log
+
+        save_state(state)
+        if existed:
+            send_message(
+                chat_id,
+                f"🗑 Реселлер <code>{c_key}</code> пурра аз рӯйхати API хориҷ карда шуд!\n"
+                f"Акнун бо калиди <code>{c_key}</code> ҳеҷ дархосте қабул намешавад.",
+                main_kb,
+            )
+        else:
+            send_message(
+                chat_id,
+                f"ℹ️ Калиди <code>{c_key}</code> дар рӯйхати API ёфт нашуд.",
+                main_kb,
+            )
         return "ok", 200
 
     if text.startswith("/addbal"):

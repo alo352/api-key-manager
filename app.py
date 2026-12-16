@@ -28,6 +28,7 @@ LIKE_SERVER_URL = os.environ.get("LIKE_SERVER_URL", "").strip()
 LIKE_API_KEY = os.environ.get("LIKE_API_KEY", "").strip()
 MASTER_API_URL = os.environ.get("MASTER_API_URL", LIKE_SERVER_URL).strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
+PLAYER_INFO_URL = os.environ.get("PLAYER_INFO_URL", "").strip()
 
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.0"))
@@ -164,7 +165,6 @@ def _vip_600_markup(days: int) -> float:
     if max_days <= 3:
         return VIP_600_MAX_MARKUP
     ratio = min(1.0, max(0.0, (n_days - 3) / float(max_days - 3)))
-    # Smoothly scales from 15% at 3 days up to 30% (VIP_600_MAX_MARKUP) at max days
     return round(VIP_600_MAX_MARKUP * (0.5 + 0.5 * ratio), 4)
 
 
@@ -413,6 +413,7 @@ def _normalize_user_record(rec: dict | None) -> dict:
         "pending_reqs": int(rec.get("pending_reqs", 0)),
         "pending_vip_daily": int(rec.get("pending_vip_daily", 0)),
         "pending_vip_days": int(rec.get("pending_vip_days", 0)),
+        "pending_ff_uid": str(rec.get("pending_ff_uid", "")).strip(),
         "pending_topup": float(rec.get("pending_topup", 0.0)),
         "pending_order_code": str(rec.get("pending_order_code", "")),
         "pending_referral_inviter": str(rec.get("pending_referral_inviter", "")).strip(),
@@ -480,7 +481,6 @@ def _load_file_state() -> dict:
 def _save_file_state(state: dict) -> None:
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False)
-
 
 
 _STATE_LOCK = threading.RLock()
@@ -944,6 +944,36 @@ def _extract_player_region(data: dict) -> str:
     return "RU"
 
 
+def _extract_player_level(data: dict) -> str:
+    for k in ("PlayerLevel", "level", "player_level", "lv", "LV", "Level"):
+        val = data.get(k)
+        if val is not None and str(val).strip():
+            return str(val).strip()
+    return ""
+
+
+def fetch_player_info(ff_uid: str) -> tuple[str, str]:
+    uid_clean = str(ff_uid or "").strip()
+    info_url = (os.environ.get("PLAYER_INFO_URL") or PLAYER_INFO_URL or "").strip()
+    if not uid_clean or not info_url:
+        return "", ""
+    _, key = get_like_api_config()
+    params = {"uid": uid_clean}
+    if key:
+        params["key"] = key
+    try:
+        resp = requests.get(info_url, params=params, timeout=12)
+        data = resp.json()
+        if isinstance(data, dict):
+            nested = data.get("data") if isinstance(data.get("data"), dict) else data
+            nick = _extract_player_nickname(nested) or _extract_player_nickname(data)
+            lvl = _extract_player_level(nested) or _extract_player_level(data)
+            return nick, lvl
+    except Exception:
+        pass
+    return "", ""
+
+
 def call_master_api(ff_uid: str) -> dict:
     srv, key = get_like_api_config()
     if not srv or not key:
@@ -1235,60 +1265,7 @@ def execute_like_order(
             new_rem = get_user_remaining_limit(user)
             new_tot = int(user.get("limit_total", 0))
 
-            if is_vip:
-                if is_ru:
-                    name_line = f"👤 Ник: <b>{player_nickname}</b>\n" if player_nickname else ""
-                    region_line = f"🌍 Регион: <b>{player_region}</b>\n"
-                    before_line = f"📉 Было лайков: <b>{first_before}</b>\n" if first_before is not None else ""
-                    after_line = f"📈 Стало лайков: <b>{last_after}</b>\n" if last_after is not None else ""
-                    sched_info = (
-                        f"👑 Этот ID будет ежедневно в <b>{time_str}</b> автоматически получать по <b>{daily_quota} VIP-лайков</b> в течение <b>{total_days}</b> дн. (осталось: <b>{rem_days}</b> дн.).\n"
-                        if rem_days > 0
-                        else f"🏁 <b>Пакет VIP LIKE ({daily_quota} лайков на 1 день) выполнен!</b>\n"
-                    )
-                    send_message(
-                        chat_id,
-                        f"👑 <b>VIP LIKE успешно активирован!</b>\n"
-                        f"🆔 UID: <code>{ff_uid}</code>\n"
-                        f"{name_line}"
-                        f"{region_line}"
-                        f"{before_line}"
-                        f"{after_line}"
-                        f"❤️ Отправлено сегодня: <b>+{total_likes_given}</b> VIP-лайков (всего пакет: <b>{likes}</b> лайков / {total_days} дн.)\n"
-                        f"{sched_info}"
-                        f"💸 Списано: <b>{price:.2f} с.</b> (списано лимита: <b>{needed_reqs}</b>)\n"
-                        f"💳 Остаток баланса: <b>{user['balance']:.2f} с.</b>\n"
-                        f"📉 Остаток лимита: <b>{new_rem}</b> / {new_tot}\n\n"
-                        f"🎁 <i>Приглашайте друзей и получайте бесплатные лайки -> раздел 👥 Реферал!</i>",
-                        main_kb,
-                    )
-                else:
-                    name_line = f"👤 Ном: <b>{player_nickname}</b>\n" if player_nickname else ""
-                    region_line = f"🌍 Регион: <b>{player_region}</b>\n"
-                    before_line = f"📉 Пеш аз лайк буд: <b>{first_before}</b>\n" if first_before is not None else ""
-                    after_line = f"📈 Баъд аз лайк шуд: <b>{last_after}</b>\n" if last_after is not None else ""
-                    sched_info = (
-                        f"👑 Ин ID ҳар рӯз соати <b>{time_str}</b> худкор <b>{daily_quota} VIP-лайк</b> мегирад дар давоми <b>{total_days}</b> рӯз (боқӣ монд: <b>{rem_days}</b> рӯз).\n"
-                        if rem_days > 0
-                        else f"🏁 <b>Бастаи VIP LIKE ({daily_quota} лайк барои 1 рӯз) иҷро шуд!</b>\n"
-                    )
-                    send_message(
-                        chat_id,
-                        f"👑 <b>VIP LIKE бомуваффақият фаъол шуд!</b>\n"
-                        f"🆔 UID: <code>{ff_uid}</code>\n"
-                        f"{name_line}"
-                        f"{region_line}"
-                        f"{before_line}"
-                        f"{after_line}"
-                        f"❤️ Имрӯз рафт: <b>+{total_likes_given}</b> VIP-лайк (ҳамагӣ баста: <b>{likes}</b> лайк / {total_days} рӯз)\n"
-                        f"{sched_info}"
-                        f"💸 Сарф шуд: <b>{price:.2f} с.</b> (лимити гирифташуда: <b>{needed_reqs}</b>)\n"
-                        f"💳 Баланси боқимонда: <b>{user['balance']:.2f} с.</b>\n"
-                        f"📉 Лимити боқимонда: <b>{new_rem}</b> / {new_tot}\n\n"
-                        f"🎁 <i>Дӯстонро даъват кунед ва лайки ройгон гиред -> бахши 👥 Реферал!</i>",
-                        main_kb,
-                    )
-            elif is_ru:
+            if is_ru:
                 name_line = f"👤 Ник: <b>{player_nickname}</b>\n" if player_nickname else ""
                 region_line = f"🌍 Регион: <b>{player_region}</b>\n"
                 before_line = f"📉 Было лайков: <b>{first_before}</b>\n" if first_before is not None else ""
@@ -1751,6 +1728,7 @@ def webhook():
 
         if data == "back_main":
             user["step"] = None
+            user["pending_ff_uid"] = ""
             save_state(state)
             edit_message(chat_id, cq_msg_id, main_menu_text(first_name, tg_user_id, lang), main_kb)
             return "ok", 200
@@ -1867,6 +1845,7 @@ def webhook():
                     user["pending_reqs"] = v_reqs
                     user["pending_vip_daily"] = v_daily
                     user["pending_vip_days"] = v_days
+                    user["pending_ff_uid"] = ""
                     save_state(state)
                     msg = (
                         f"👑 Тариф: <b>VIP LIKE — {v_daily} лайков/день × {v_days} дн. ({tot_likes} лайков — {v_price:.2f} с.)</b>\n"
@@ -1893,6 +1872,7 @@ def webhook():
                 user["pending_reqs"] = pkg_reqs
                 user["pending_vip_daily"] = 0
                 user["pending_vip_days"] = 0
+                user["pending_ff_uid"] = ""
                 save_state(state)
                 msg = (
                     f"📦 Пакет: <b>{selected_likes} лайков ({pkg_price:.2f} с.)</b>\n"
@@ -1902,6 +1882,53 @@ def webhook():
                     f"🆔 ID-и Free Fire-ро нависед:"
                 )
                 edit_message(chat_id, cq_msg_id, msg, back_kb)
+            return "ok", 200
+
+        if data == "confirm_ff_yes":
+            ff_uid = str(user.get("pending_ff_uid") or "").strip()
+            if not ff_uid.isdigit():
+                user["step"] = "waiting_ff_uid"
+                save_state(state)
+                msg = (
+                    "❌ ID не найден. Пожалуйста, введите ID игрока Free Fire заново:"
+                    if is_ru
+                    else "❌ ID ёфт нашуд. Лутфан ID-и Free Fire-ро дубора нависед:"
+                )
+                edit_message(chat_id, cq_msg_id, msg, back_kb)
+                return "ok", 200
+
+            likes = int(user.get("pending_likes", 200))
+            price = float(user.get("pending_price", calc_package_price(200)))
+            v_daily = int(user.get("pending_vip_daily", 0))
+            v_days = int(user.get("pending_vip_days", 0))
+            if v_daily > 0 and v_days > 0:
+                needed_reqs = calc_vip_total_reqs(v_daily, v_days)
+            else:
+                needed_reqs = int(user.get("pending_reqs", 0)) or calc_package_reqs(likes)
+
+            user["pending_ff_uid"] = ""
+            user["step"] = None
+            save_state(state)
+
+            wait_msg = (
+                f"⏳ <b>Подтверждено!</b> Отправляем лайки на ID <code>{ff_uid}</code>..."
+                if is_ru
+                else f"⏳ <b>Тасдиқ шуд!</b> Ба ID-и <code>{ff_uid}</code> лайк зада шуда истодааст..."
+            )
+            edit_message(chat_id, cq_msg_id, wait_msg, {"inline_keyboard": []})
+            execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
+            return "ok", 200
+
+        if data == "confirm_ff_no":
+            user["pending_ff_uid"] = ""
+            user["step"] = "waiting_ff_uid"
+            save_state(state)
+            msg = (
+                "🔄 Хорошо, введите другой ID игрока Free Fire:"
+                if is_ru
+                else "🔄 Хуб, ID-и дигари Free Fire-ро нависед:"
+            )
+            edit_message(chat_id, cq_msg_id, msg, back_kb)
             return "ok", 200
 
         if data == "menu_balance":
@@ -2206,7 +2233,7 @@ def webhook():
                 chat_id,
                 "⚠️ Истифодаи дуруст:\n"
                 "<code>/setlimit CLIENT_7942_FF 50</code>\n"
-                "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code> ё пурра хориҷ кардан: <code>/dellimit CLIENT_7942_FF</code>)",
+                "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code>)",
                 main_kb,
             )
             return "ok", 200
@@ -2257,51 +2284,6 @@ def webhook():
             lines.append(f"• <code>{k}</code> — боқимонда: <b>{rem}</b> (истифода: {usd}/{lim})")
 
         send_message(chat_id, "\n".join(lines), main_kb)
-        return "ok", 200
-
-    if text.startswith("/dellimit"):
-        if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
-            send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", main_kb)
-            return "ok", 200
-
-        parts = text.split()
-        if len(parts) != 2:
-            send_message(
-                chat_id,
-                "⚠️ Истифодаи дуруст:\n"
-                "<code>/dellimit CLIENT_2</code>",
-                main_kb,
-            )
-            return "ok", 200
-
-        c_key = parts[1].strip()
-        api_clients = state.get("api_clients", {})
-        existed = c_key in api_clients
-        if existed:
-            api_clients.pop(c_key, None)
-            state["api_clients"] = api_clients
-
-        rate_log = state.get("api_rate_log", {})
-        if isinstance(rate_log, dict):
-            keys_to_del = [rk for rk in rate_log if rk == c_key or rk.startswith(f"{c_key}:")]
-            for rk in keys_to_del:
-                rate_log.pop(rk, None)
-            state["api_rate_log"] = rate_log
-
-        save_state(state)
-        if existed:
-            send_message(
-                chat_id,
-                f"🗑 Реселлер <code>{c_key}</code> пурра аз рӯйхати API хориҷ карда шуд!\n"
-                f"Акнун бо калиди <code>{c_key}</code> ҳеҷ дархосте қабул намешавад.",
-                main_kb,
-            )
-        else:
-            send_message(
-                chat_id,
-                f"ℹ️ Калиди <code>{c_key}</code> дар рӯйхати API ёфт нашуд.",
-                main_kb,
-            )
         return "ok", 200
 
     if text.startswith("/addbal"):
@@ -2359,7 +2341,7 @@ def webhook():
                 f"✅ <b>Оплата подтверждена!</b>\n"
                 f"💰 На ваш баланс зачислено <b>+{amount:.2f} с.</b> и <b>+{added_limit}</b> лимита.\n"
                 f"💳 Текущий баланс: <b>{new_bal:.2f} с.</b>\n"
-                f"📊 Ваш остаток лимита: <b>{new_rem}</b> / {new_tot}",
+                f"📊 Ваш остаток лимита: <b>{new_rem}</b> / {new_t}",
                 build_main_keyboard(t_lang),
             )
         else:
@@ -2368,7 +2350,7 @@ def webhook():
                 f"✅ <b>Пулатон гузашт!</b>\n"
                 f"💰 Ба балансатон <b>+{amount:.2f} с.</b> ва лимитатон <b>+{added_limit}</b> илова шуд.\n"
                 f"💳 Баланси кунунӣ: <b>{new_bal:.2f} с.</b>\n"
-                f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_tot}",
+                f"📊 Лимити боқимондаи шумо: <b>{new_rem}</b> / {new_t}",
                 build_main_keyboard(t_lang),
             )
         if ref_id_str and ref_bonus > 0:
@@ -2660,16 +2642,59 @@ def webhook():
             return "ok", 200
 
         ff_uid = text
-        likes = int(user.get("pending_likes", 200))
-        price = float(user.get("pending_price", calc_package_price(200)))
-        v_daily = int(user.get("pending_vip_daily", 0))
-        v_days = int(user.get("pending_vip_days", 0))
-        if v_daily > 0 and v_days > 0:
-            needed_reqs = calc_vip_total_reqs(v_daily, v_days)
-        else:
-            needed_reqs = int(user.get("pending_reqs", 0)) or calc_package_reqs(likes)
+        player_nick, player_lv = fetch_player_info(ff_uid)
+        nick_display = player_nick or ("Номаълум" if not is_ru else "Неизвестно")
+        lv_display = player_lv or "—"
 
-        execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
+        user["pending_ff_uid"] = ff_uid
+        user["step"] = "confirm_ff_account"
+        save_state(state)
+
+        confirm_kb = {
+            "inline_keyboard": [
+                [
+                    {"text": "✅ Да" if is_ru else "✅ Бале", "callback_data": "confirm_ff_yes"},
+                    {"text": "❌ Нет" if is_ru else "❌ Не", "callback_data": "confirm_ff_no"},
+                ],
+                [{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}],
+            ]
+        }
+
+        if is_ru:
+            confirm_msg = (
+                f"🔍 <b>Проверьте аккаунт перед отправкой лайков:</b>\n\n"
+                f"🆔 ID: <code>{ff_uid}</code>\n"
+                f"👤 Имя аккаунта: <b>{nick_display}</b>\n"
+                f"📊 LV: <b>{lv_display}</b>\n\n"
+                f"<b>Этот аккаунт ваш?</b>"
+            )
+        else:
+            confirm_msg = (
+                f"🔍 <b>Пеш аз задани лайк акаунтро санҷед:</b>\n\n"
+                f"🆔 ID: <code>{ff_uid}</code>\n"
+                f"👤 Номи акаунт: <b>{nick_display}</b>\n"
+                f"📊 LV: <b>{lv_display}</b>\n\n"
+                f"<b>Оё ин акаунт аз шумо аст?</b>"
+            )
+        send_message(chat_id, confirm_msg, confirm_kb)
+        return "ok", 200
+
+    if user.get("step") == "confirm_ff_account":
+        confirm_kb = {
+            "inline_keyboard": [
+                [
+                    {"text": "✅ Да" if is_ru else "✅ Бале", "callback_data": "confirm_ff_yes"},
+                    {"text": "❌ Нет" if is_ru else "❌ Не", "callback_data": "confirm_ff_no"},
+                ],
+                [{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}],
+            ]
+        }
+        msg = (
+            "👇 Пожалуйста, нажмите кнопку <b>Да</b> или <b>Нет</b> под сообщением выше:"
+            if is_ru
+            else "👇 Лутфан дар таги паёми боло тугмаи <b>Бале</b> ё <b>Не</b>-ро пахш кунед:"
+        )
+        send_message(chat_id, msg, confirm_kb)
         return "ok", 200
 
     return "ok", 200

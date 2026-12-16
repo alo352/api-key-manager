@@ -29,11 +29,6 @@ LIKE_API_KEY = os.environ.get("LIKE_API_KEY", "").strip()
 MASTER_API_URL = os.environ.get("MASTER_API_URL", LIKE_SERVER_URL).strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 
-# API барои ҷустуҷӯи маълумоти акаунт (Ном, Уровень, Лайк, Регион, Клан) пеш аз задани лайк
-PLAYER_INFO_API_URL = os.environ.get("PLAYER_INFO_API_URL", "").strip()
-PLAYER_INFO_API_KEY = os.environ.get("PLAYER_INFO_API_KEY", "").strip()
-PLAYER_INFO_DEFAULT_REGION = os.environ.get("PLAYER_INFO_DEFAULT_REGION", "RU").strip()
-
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.0"))
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
@@ -169,6 +164,7 @@ def _vip_600_markup(days: int) -> float:
     if max_days <= 3:
         return VIP_600_MAX_MARKUP
     ratio = min(1.0, max(0.0, (n_days - 3) / float(max_days - 3)))
+    # Smoothly scales from 15% at 3 days up to 30% (VIP_600_MAX_MARKUP) at max days
     return round(VIP_600_MAX_MARKUP * (0.5 + 0.5 * ratio), 4)
 
 
@@ -330,18 +326,6 @@ def build_back_keyboard(lang: str = "tg") -> dict:
     return {
         "inline_keyboard": [
             [{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}],
-        ]
-    }
-
-
-def build_confirm_uid_keyboard(lang: str = "tg") -> dict:
-    is_ru = norm_lang(lang) == "ru"
-    return {
-        "inline_keyboard": [
-            [
-                {"text": "✅ ДА" if is_ru else "✅ БАЛЕ", "callback_data": "confirm_uid_yes"},
-                {"text": "❌ НЕТ" if is_ru else "❌ НЕ", "callback_data": "confirm_uid_no"},
-            ]
         ]
     }
 
@@ -914,7 +898,7 @@ def get_like_api_config() -> tuple[str, str]:
 
 
 def _extract_likes_before(data: dict) -> int | None:
-    for k in ("LikesbeforeCommand", "likes_before", "before", "BeforeLikes", "likesBefore", "likes", "Likes"):
+    for k in ("LikesbeforeCommand", "likes_before", "before", "BeforeLikes", "likesBefore"):
         if k in data and data[k] is not None:
             try:
                 return int(data[k])
@@ -953,79 +937,20 @@ def _extract_player_nickname(data: dict) -> str:
     return ""
 
 
+def _extract_player_level(data: dict) -> str:
+    for k in ("PlayerLevel", "player_level", "level", "Level"):
+        val = data.get(k)
+        if val is not None and str(val).strip():
+            return str(val).strip()
+    return "—"
+
+
 def _extract_player_region(data: dict) -> str:
     for k in ("PlayerRegion", "region", "player_region", "server", "Region"):
         val = data.get(k)
         if val is not None and str(val).strip():
             return str(val).strip()
-    return PLAYER_INFO_DEFAULT_REGION
-
-
-def _extract_player_level(data: dict) -> int | str | None:
-    for k in ("PlayerLevel", "level", "Level", "lvl", "account_level"):
-        val = data.get(k)
-        if val is not None and str(val).strip() != "":
-            return val
-    return None
-
-
-def _extract_guild_name(data: dict) -> str:
-    for k in ("GuildName", "guild_name", "clanName", "clan_name", "guild"):
-        val = data.get(k)
-        if isinstance(val, dict):
-            sub = val.get("clanName") or val.get("name") or val.get("guildName")
-            if sub:
-                return str(sub).strip()
-        elif val is not None and str(val).strip():
-            return str(val).strip()
-    return ""
-
-
-def fetch_ff_player_info(ff_uid: str) -> dict:
-    """Маълумоти акаунти Free Fire-ро аз PLAYER_INFO_API_URL мегирад."""
-    info_url = os.environ.get("PLAYER_INFO_API_URL", PLAYER_INFO_API_URL).strip()
-    info_key = os.environ.get("PLAYER_INFO_API_KEY", PLAYER_INFO_API_KEY).strip()
-    if not info_url:
-        return {"ok": False, "error": "PLAYER_INFO_API_URL нест"}
-
-    params = {"uid": ff_uid}
-    if info_key:
-        params["key"] = info_key
-
-    try:
-        resp = requests.get(info_url, params=params, timeout=12)
-        data = resp.json()
-        if not isinstance(data, dict):
-            return {"ok": False, "error": "Ҷавоби нодурусти API"}
-
-        # Баъзе API-ҳо маълумотро дар дохили 'basicInfo' ё 'data' мефиристанд
-        nested = {}
-        if isinstance(data.get("basicInfo"), dict):
-            nested = data["basicInfo"]
-        elif isinstance(data.get("data"), dict):
-            nested = data["data"]
-
-        merged = {**data, **nested}
-        nickname = _extract_player_nickname(merged)
-        level = _extract_player_level(merged)
-        region = _extract_player_region(merged)
-        likes = _extract_likes_before(merged)
-        guild = _extract_guild_name(data) or _extract_guild_name(merged)
-
-        if not nickname and level is None and likes is None:
-            return {"ok": False, "error": "Маълумоти акаунт ёфт нашуд"}
-
-        return {
-            "ok": True,
-            "uid": ff_uid,
-            "nickname": nickname,
-            "level": level,
-            "region": region,
-            "likes": likes,
-            "guild": guild,
-        }
-    except Exception as e:
-        return {"ok": False, "error": str(e)}
+    return "RU"
 
 
 def call_master_api(ff_uid: str) -> dict:
@@ -1150,7 +1075,6 @@ def execute_like_order(
         user["limit_used"] = int(user.get("limit_used", 0)) + needed_reqs
         user["orders_count"] = int(user.get("orders_count", 0)) + 1
         user["step"] = None
-        user["pending_ff_uid"] = ""
         user["pending_vip_daily"] = 0
         user["pending_vip_days"] = 0
         save_state(state)
@@ -1205,7 +1129,6 @@ def execute_like_order(
         rem_h = rem_sec // 3600
         rem_m = (rem_sec % 3600) // 60
         user["step"] = None
-        user["pending_ff_uid"] = ""
         save_state(state)
         msg = (
             f"⏳ <b>На этот ID уже были отправлены лайки за последние 24 часа!</b>\n"
@@ -1286,7 +1209,6 @@ def execute_like_order(
         uid_cds[str(ff_uid)] = now_ts
         user["orders_count"] = int(user.get("orders_count", 0)) + 1
         user["step"] = None
-        user["pending_ff_uid"] = ""
 
         time_str = datetime.datetime.fromtimestamp(now_ts).strftime("%H:%M")
 
@@ -1475,7 +1397,6 @@ def execute_like_order(
                 )
     else:
         user["step"] = None
-        user["pending_ff_uid"] = ""
         save_state(state)
         if is_ru:
             err_detail = f"\nПричина: <code>{last_error}</code>" if last_error else ""
@@ -1837,25 +1758,17 @@ def webhook():
         back_kb = build_back_keyboard(lang)
         save_state(state)
 
-        if data == "back_main":
-            user["step"] = None
-            user["pending_ff_uid"] = ""
-            save_state(state)
-            edit_message(chat_id, cq_msg_id, main_menu_text(first_name, tg_user_id, lang), main_kb)
-            return "ok", 200
-
-        if data == "confirm_uid_yes":
-            ff_uid = str(user.get("pending_ff_uid", "")).strip()
-            if not ff_uid or not ff_uid.isdigit():
-                user["step"] = "waiting_ff_uid"
-                user["pending_ff_uid"] = ""
+        if data == "confirm_ff_uid_send":
+            ff_uid = str(user.get("pending_ff_uid") or "").strip()
+            if not ff_uid.isdigit():
+                user["step"] = None
                 save_state(state)
-                msg = (
-                    "❌ ID не найден. Пожалуйста, введите ID Free Fire заново:"
-                    if is_ru
-                    else "❌ ID ёфт нашуд. Лутфан ID-и Free Fire-ро дубора ворид кунед:"
+                edit_message(
+                    chat_id,
+                    cq_msg_id,
+                    main_menu_text(first_name, tg_user_id, lang),
+                    main_kb,
                 )
-                edit_message(chat_id, cq_msg_id, msg, back_kb)
                 return "ok", 200
 
             likes = int(user.get("pending_likes", 200))
@@ -1867,29 +1780,23 @@ def webhook():
             else:
                 needed_reqs = int(user.get("pending_reqs", 0)) or calc_package_reqs(likes)
 
-            user["step"] = None
             user["pending_ff_uid"] = ""
+            user["step"] = None
             save_state(state)
-
-            proc_txt = (
-                f"⏳ <b>Подтверждено!</b> Отправляем лайки на ID <code>{ff_uid}</code>..."
-                if is_ru
-                else f"⏳ <b>Тасдиқ шуд!</b> Ба ID <code>{ff_uid}</code> лайк зада шуда истодааст..."
+            edit_message(
+                chat_id,
+                cq_msg_id,
+                "⏳ Лайк фиристода шуда истодааст..." if not is_ru else "⏳ Отправка лайков...",
+                {"inline_keyboard": []},
             )
-            edit_message(chat_id, cq_msg_id, proc_txt, {"inline_keyboard": []})
             execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
             return "ok", 200
 
-        if data == "confirm_uid_no":
+        if data == "back_main":
+            user["step"] = None
             user["pending_ff_uid"] = ""
-            user["step"] = "waiting_ff_uid"
             save_state(state)
-            msg = (
-                "🔄 Хорошо! Введите правильный ID игрока Free Fire заново:"
-                if is_ru
-                else "🔄 Хуб! ID-и дурусти Free Fire-ро дубора нависед:"
-            )
-            edit_message(chat_id, cq_msg_id, msg, back_kb)
+            edit_message(chat_id, cq_msg_id, main_menu_text(first_name, tg_user_id, lang), main_kb)
             return "ok", 200
 
         if data == "menu_rules":
@@ -2345,7 +2252,7 @@ def webhook():
                 chat_id,
                 "⚠️ Истифодаи дуруст:\n"
                 "<code>/setlimit CLIENT_7942_FF 50</code>\n"
-                "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code> ё пурра хориҷ кардан: <code>/dellimit CLIENT_7942_FF</code>)",
+                "(Барои бастани дастрасӣ: <code>/setlimit CLIENT_7942_FF 0</code>)",
                 main_kb,
             )
             return "ok", 200
@@ -2396,51 +2303,6 @@ def webhook():
             lines.append(f"• <code>{k}</code> — боқимонда: <b>{rem}</b> (истифода: {usd}/{lim})")
 
         send_message(chat_id, "\n".join(lines), main_kb)
-        return "ok", 200
-
-    if text.startswith("/dellimit"):
-        if not ADMIN_ID or str(tg_user_id) != ADMIN_ID:
-            send_message(chat_id, "⛔ Ин фармон танҳо барои админ дастрас аст.", main_kb)
-            return "ok", 200
-
-        parts = text.split()
-        if len(parts) != 2:
-            send_message(
-                chat_id,
-                "⚠️ Истифодаи дуруст:\n"
-                "<code>/dellimit CLIENT_2</code>",
-                main_kb,
-            )
-            return "ok", 200
-
-        c_key = parts[1].strip()
-        api_clients = state.get("api_clients", {})
-        existed = c_key in api_clients
-        if existed:
-            api_clients.pop(c_key, None)
-            state["api_clients"] = api_clients
-
-        rate_log = state.get("api_rate_log", {})
-        if isinstance(rate_log, dict):
-            keys_to_del = [rk for rk in rate_log if rk == c_key or rk.startswith(f"{c_key}:")]
-            for rk in keys_to_del:
-                rate_log.pop(rk, None)
-            state["api_rate_log"] = rate_log
-
-        save_state(state)
-        if existed:
-            send_message(
-                chat_id,
-                f"🗑 Реселлер <code>{c_key}</code> пурра аз рӯйхати API хориҷ карда шуд!\n"
-                f"Акнун бо калиди <code>{c_key}</code> ҳеҷ дархосте қабул намешавад.",
-                main_kb,
-            )
-        else:
-            send_message(
-                chat_id,
-                f"ℹ️ Калиди <code>{c_key}</code> дар рӯйхати API ёфт нашуд.",
-                main_kb,
-            )
         return "ok", 200
 
     if text.startswith("/addbal"):
@@ -2498,7 +2360,7 @@ def webhook():
                 f"✅ <b>Оплата подтверждена!</b>\n"
                 f"💰 На ваш баланс зачислено <b>+{amount:.2f} с.</b> и <b>+{added_limit}</b> лимита.\n"
                 f"💳 Текущий баланс: <b>{new_bal:.2f} с.</b>\n"
-                f"📊 Ваш остаток лимита: <b>{new_rem}</b> / {new_tot}",
+                f"📊 Ваш остаток лимита: <b>{new_r}</b> / {new_t}".replace("new_r", "new_rem").replace("new_t", "new_tot"),
                 build_main_keyboard(t_lang),
             )
         else:
@@ -2800,74 +2662,55 @@ def webhook():
             return "ok", 200
 
         ff_uid = text
+        api_info = call_master_api(ff_uid)
+        if not isinstance(api_info, dict) or "error" in api_info:
+            err_txt = api_info.get("error") if isinstance(api_info, dict) else ("Хатогӣ ҳангоми санҷиши ID" if not is_ru else "Ошибка при проверке ID")
+            send_message(
+                chat_id,
+                f"⚠️ <b>Маълумоти ID ёфт нашуд</b>\nСабаб: <code>{err_txt}</code>"
+                if not is_ru
+                else f"⚠️ <b>Не удалось проверить ID</b>\nПричина: <code>{err_txt}</code>",
+                back_kb,
+            )
+            return "ok", 200
+
+        nick_txt = _extract_player_nickname(api_info) or "—"
+        lvl_txt = _extract_player_level(api_info)
+
         user["pending_ff_uid"] = ff_uid
         user["step"] = "confirm_ff_uid"
         save_state(state)
 
-        info = fetch_ff_player_info(ff_uid)
-        confirm_kb = build_confirm_uid_keyboard(lang)
-
-        if info.get("ok"):
-            nick = info.get("nickname") or "—"
-            lvl = info.get("level")
-            reg = info.get("region") or PLAYER_INFO_DEFAULT_REGION
-            cur_likes = info.get("likes")
-            guild = info.get("guild")
-
-            if is_ru:
-                lvl_line = f"🏅 Уровень: <b>{lvl}</b>\n" if lvl is not None else ""
-                likes_line = f"❤️ Текущие лайки: <b>{cur_likes}</b>\n" if cur_likes is not None else ""
-                guild_line = f"🛡 Клан/Гильдия: <b>{guild}</b>\n" if guild else ""
-                check_msg = (
-                    f"🔍 <b>Проверка аккаунта Free Fire</b>\n\n"
-                    f"🆔 UID: <code>{ff_uid}</code>\n"
-                    f"👤 Ник: <b>{nick}</b>\n"
-                    f"{lvl_line}"
-                    f"🌍 Регион: <b>{reg}</b>\n"
-                    f"{likes_line}"
-                    f"{guild_line}\n"
-                    f"❓ <b>Это ваш аккаунт?</b>"
-                )
-            else:
-                lvl_line = f"🏅 Уровень: <b>{lvl}</b>\n" if lvl is not None else ""
-                likes_line = f"❤️ Лайкҳои ҳозира: <b>{cur_likes}</b>\n" if cur_likes is not None else ""
-                guild_line = f"🛡 Клан/Гильдия: <b>{guild}</b>\n" if guild else ""
-                check_msg = (
-                    f"🔍 <b>Санҷиши акаунти Free Fire</b>\n\n"
-                    f"🆔 UID: <code>{ff_uid}</code>\n"
-                    f"👤 Ном: <b>{nick}</b>\n"
-                    f"{lvl_line}"
-                    f"🌍 Регион: <b>{reg}</b>\n"
-                    f"{likes_line}"
-                    f"{guild_line}\n"
-                    f"❓ <b>Оё ин акаунт аз шумо аст?</b>"
-                )
-        else:
-            if is_ru:
-                check_msg = (
-                    f"🔍 <b>Проверка ID Free Fire</b>\n\n"
-                    f"🆔 UID: <code>{ff_uid}</code>\n"
-                    f"⚠️ Не удалось загрузить данные профиля сейчас (проверьте цифры ID).\n\n"
-                    f"❓ <b>Это точно ваш ID?</b>"
-                )
-            else:
-                check_msg = (
-                    f"🔍 <b>Санҷиши ID-и Free Fire</b>\n\n"
-                    f"🆔 UID: <code>{ff_uid}</code>\n"
-                    f"⚠️ Ҳоло маълумоти профил бор нашуд (рақамҳои ID-ро бодиққат санҷед).\n\n"
-                    f"❓ <b>Оё ин ID аниқ аз шумо аст?</b>"
-                )
-
-        send_message(chat_id, check_msg, confirm_kb)
-        return "ok", 200
-
-    if user.get("step") == "confirm_ff_uid":
-        msg = (
-            "👇 Пожалуйста, нажмите кнопку <b>«✅ ДА»</b> или <b>«❌ НЕТ»</b> выше:"
-            if is_ru
-            else "👇 Лутфан дар боло тугмаи <b>«✅ БАЛЕ»</b> ё <b>«❌ НЕ»</b>-ро пахш кунед:"
+        confirm_uid_kb = {
+            "inline_keyboard": [
+                [
+                    {
+                        "text": "✅ Тасдиқ ва фиристодан" if not is_ru else "✅ Подтвердить и отправить",
+                        "callback_data": "confirm_ff_uid_send",
+                    }
+                ],
+                [
+                    {
+                        "text": "❌ Бекор кардан" if not is_ru else "❌ Отмена",
+                        "callback_data": "back_main",
+                    }
+                ],
+            ]
+        }
+        info_msg = (
+            f"🔎 <b>Санҷиши аккаунт:</b>\n"
+            f"🆔 UID: <code>{ff_uid}</code>\n"
+            f"👤 Номи корбар: <b>{nick_txt}</b>\n"
+            f"📊 Левел: <b>{lvl_txt}</b>\n\n"
+            f"Барои фиристодани лайк тугмаро пахш кунед:"
+            if not is_ru
+            else f"🔎 <b>Проверка аккаунта:</b>\n"
+            f"🆔 UID: <code>{ff_uid}</code>\n"
+            f"👤 Ник игрока: <b>{nick_txt}</b>\n"
+            f"📊 Уровень: <b>{lvl_txt}</b>\n\n"
+            f"Нажмите кнопку для отправки лайков:"
         )
-        send_message(chat_id, msg, build_confirm_uid_keyboard(lang))
+        send_message(chat_id, info_msg, confirm_uid_kb)
         return "ok", 200
 
     return "ok", 200

@@ -29,6 +29,11 @@ LIKE_API_KEY = os.environ.get("LIKE_API_KEY", "").strip()
 MASTER_API_URL = os.environ.get("MASTER_API_URL", LIKE_SERVER_URL).strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
 
+# API барои ҷустуҷӯи маълумоти акаунт (Ном, Уровень, Лайк, Регион, Клан) пеш аз задани лайк
+PLAYER_INFO_API_URL = os.environ.get("PLAYER_INFO_API_URL", "").strip()
+PLAYER_INFO_API_KEY = os.environ.get("PLAYER_INFO_API_KEY", "").strip()
+PLAYER_INFO_DEFAULT_REGION = os.environ.get("PLAYER_INFO_DEFAULT_REGION", "RU").strip()
+
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.0"))
 REFERRAL_TOPUP_PERCENT = float(os.environ.get("REFERRAL_TOPUP_PERCENT", "0.10"))
@@ -164,7 +169,6 @@ def _vip_600_markup(days: int) -> float:
     if max_days <= 3:
         return VIP_600_MAX_MARKUP
     ratio = min(1.0, max(0.0, (n_days - 3) / float(max_days - 3)))
-    # Smoothly scales from 15% at 3 days up to 30% (VIP_600_MAX_MARKUP) at max days
     return round(VIP_600_MAX_MARKUP * (0.5 + 0.5 * ratio), 4)
 
 
@@ -330,6 +334,18 @@ def build_back_keyboard(lang: str = "tg") -> dict:
     }
 
 
+def build_confirm_uid_keyboard(lang: str = "tg") -> dict:
+    is_ru = norm_lang(lang) == "ru"
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "✅ ДА" if is_ru else "✅ БАЛЕ", "callback_data": "confirm_uid_yes"},
+                {"text": "❌ НЕТ" if is_ru else "❌ НЕ", "callback_data": "confirm_uid_no"},
+            ]
+        ]
+    }
+
+
 DC_PAY_BASE_URL = os.environ.get("DC_PAY_BASE_URL", "https://pay.dc.tj/").strip().rstrip("?")
 
 
@@ -408,6 +424,7 @@ def _normalize_user_record(rec: dict | None) -> dict:
         "limit_used": max(0, lim_used),
         "orders_count": int(rec.get("orders_count", 0)),
         "step": rec.get("step"),
+        "pending_ff_uid": str(rec.get("pending_ff_uid", "")).strip(),
         "pending_likes": int(rec.get("pending_likes", 0)),
         "pending_price": float(rec.get("pending_price", 0.0)),
         "pending_reqs": int(rec.get("pending_reqs", 0)),
@@ -480,7 +497,6 @@ def _load_file_state() -> dict:
 def _save_file_state(state: dict) -> None:
     with open(STATE_FILE, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False)
-
 
 
 _STATE_LOCK = threading.RLock()
@@ -562,6 +578,7 @@ def get_user(state: dict, tg_user_id: int) -> dict:
             "limit_used": 0,
             "orders_count": 0,
             "step": None,
+            "pending_ff_uid": "",
             "pending_likes": 0,
             "pending_price": 0.0,
             "pending_reqs": 0,
@@ -897,7 +914,7 @@ def get_like_api_config() -> tuple[str, str]:
 
 
 def _extract_likes_before(data: dict) -> int | None:
-    for k in ("LikesbeforeCommand", "likes_before", "before", "BeforeLikes", "likesBefore"):
+    for k in ("LikesbeforeCommand", "likes_before", "before", "BeforeLikes", "likesBefore", "likes", "Likes"):
         if k in data and data[k] is not None:
             try:
                 return int(data[k])
@@ -941,7 +958,74 @@ def _extract_player_region(data: dict) -> str:
         val = data.get(k)
         if val is not None and str(val).strip():
             return str(val).strip()
-    return "RU"
+    return PLAYER_INFO_DEFAULT_REGION
+
+
+def _extract_player_level(data: dict) -> int | str | None:
+    for k in ("PlayerLevel", "level", "Level", "lvl", "account_level"):
+        val = data.get(k)
+        if val is not None and str(val).strip() != "":
+            return val
+    return None
+
+
+def _extract_guild_name(data: dict) -> str:
+    for k in ("GuildName", "guild_name", "clanName", "clan_name", "guild"):
+        val = data.get(k)
+        if isinstance(val, dict):
+            sub = val.get("clanName") or val.get("name") or val.get("guildName")
+            if sub:
+                return str(sub).strip()
+        elif val is not None and str(val).strip():
+            return str(val).strip()
+    return ""
+
+
+def fetch_ff_player_info(ff_uid: str) -> dict:
+    """Маълумоти акаунти Free Fire-ро аз PLAYER_INFO_API_URL мегирад."""
+    info_url = os.environ.get("PLAYER_INFO_API_URL", PLAYER_INFO_API_URL).strip()
+    info_key = os.environ.get("PLAYER_INFO_API_KEY", PLAYER_INFO_API_KEY).strip()
+    if not info_url:
+        return {"ok": False, "error": "PLAYER_INFO_API_URL нест"}
+
+    params = {"uid": ff_uid}
+    if info_key:
+        params["key"] = info_key
+
+    try:
+        resp = requests.get(info_url, params=params, timeout=12)
+        data = resp.json()
+        if not isinstance(data, dict):
+            return {"ok": False, "error": "Ҷавоби нодурусти API"}
+
+        # Баъзе API-ҳо маълумотро дар дохили 'basicInfo' ё 'data' мефиристанд
+        nested = {}
+        if isinstance(data.get("basicInfo"), dict):
+            nested = data["basicInfo"]
+        elif isinstance(data.get("data"), dict):
+            nested = data["data"]
+
+        merged = {**data, **nested}
+        nickname = _extract_player_nickname(merged)
+        level = _extract_player_level(merged)
+        region = _extract_player_region(merged)
+        likes = _extract_likes_before(merged)
+        guild = _extract_guild_name(data) or _extract_guild_name(merged)
+
+        if not nickname and level is None and likes is None:
+            return {"ok": False, "error": "Маълумоти акаунт ёфт нашуд"}
+
+        return {
+            "ok": True,
+            "uid": ff_uid,
+            "nickname": nickname,
+            "level": level,
+            "region": region,
+            "likes": likes,
+            "guild": guild,
+        }
+    except Exception as e:
+        return {"ok": False, "error": str(e)}
 
 
 def call_master_api(ff_uid: str) -> dict:
@@ -1066,6 +1150,7 @@ def execute_like_order(
         user["limit_used"] = int(user.get("limit_used", 0)) + needed_reqs
         user["orders_count"] = int(user.get("orders_count", 0)) + 1
         user["step"] = None
+        user["pending_ff_uid"] = ""
         user["pending_vip_daily"] = 0
         user["pending_vip_days"] = 0
         save_state(state)
@@ -1120,6 +1205,7 @@ def execute_like_order(
         rem_h = rem_sec // 3600
         rem_m = (rem_sec % 3600) // 60
         user["step"] = None
+        user["pending_ff_uid"] = ""
         save_state(state)
         msg = (
             f"⏳ <b>На этот ID уже были отправлены лайки за последние 24 часа!</b>\n"
@@ -1200,6 +1286,7 @@ def execute_like_order(
         uid_cds[str(ff_uid)] = now_ts
         user["orders_count"] = int(user.get("orders_count", 0)) + 1
         user["step"] = None
+        user["pending_ff_uid"] = ""
 
         time_str = datetime.datetime.fromtimestamp(now_ts).strftime("%H:%M")
 
@@ -1388,6 +1475,7 @@ def execute_like_order(
                 )
     else:
         user["step"] = None
+        user["pending_ff_uid"] = ""
         save_state(state)
         if is_ru:
             err_detail = f"\nПричина: <code>{last_error}</code>" if last_error else ""
@@ -1751,8 +1839,57 @@ def webhook():
 
         if data == "back_main":
             user["step"] = None
+            user["pending_ff_uid"] = ""
             save_state(state)
             edit_message(chat_id, cq_msg_id, main_menu_text(first_name, tg_user_id, lang), main_kb)
+            return "ok", 200
+
+        if data == "confirm_uid_yes":
+            ff_uid = str(user.get("pending_ff_uid", "")).strip()
+            if not ff_uid or not ff_uid.isdigit():
+                user["step"] = "waiting_ff_uid"
+                user["pending_ff_uid"] = ""
+                save_state(state)
+                msg = (
+                    "❌ ID не найден. Пожалуйста, введите ID Free Fire заново:"
+                    if is_ru
+                    else "❌ ID ёфт нашуд. Лутфан ID-и Free Fire-ро дубора ворид кунед:"
+                )
+                edit_message(chat_id, cq_msg_id, msg, back_kb)
+                return "ok", 200
+
+            likes = int(user.get("pending_likes", 200))
+            price = float(user.get("pending_price", calc_package_price(200)))
+            v_daily = int(user.get("pending_vip_daily", 0))
+            v_days = int(user.get("pending_vip_days", 0))
+            if v_daily > 0 and v_days > 0:
+                needed_reqs = calc_vip_total_reqs(v_daily, v_days)
+            else:
+                needed_reqs = int(user.get("pending_reqs", 0)) or calc_package_reqs(likes)
+
+            user["step"] = None
+            user["pending_ff_uid"] = ""
+            save_state(state)
+
+            proc_txt = (
+                f"⏳ <b>Подтверждено!</b> Отправляем лайки на ID <code>{ff_uid}</code>..."
+                if is_ru
+                else f"⏳ <b>Тасдиқ шуд!</b> Ба ID <code>{ff_uid}</code> лайк зада шуда истодааст..."
+            )
+            edit_message(chat_id, cq_msg_id, proc_txt, {"inline_keyboard": []})
+            execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
+            return "ok", 200
+
+        if data == "confirm_uid_no":
+            user["pending_ff_uid"] = ""
+            user["step"] = "waiting_ff_uid"
+            save_state(state)
+            msg = (
+                "🔄 Хорошо! Введите правильный ID игрока Free Fire заново:"
+                if is_ru
+                else "🔄 Хуб! ID-и дурусти Free Fire-ро дубора нависед:"
+            )
+            edit_message(chat_id, cq_msg_id, msg, back_kb)
             return "ok", 200
 
         if data == "menu_rules":
@@ -1862,6 +1999,7 @@ def webhook():
                     v_price = calc_vip_price(v_daily, v_days)
                     v_reqs = calc_vip_total_reqs(v_daily, v_days)
                     user["step"] = "waiting_ff_uid"
+                    user["pending_ff_uid"] = ""
                     user["pending_likes"] = tot_likes
                     user["pending_price"] = v_price
                     user["pending_reqs"] = v_reqs
@@ -1888,6 +2026,7 @@ def webhook():
                 pkg_price = calc_package_price(selected_likes)
                 pkg_reqs = calc_package_reqs(selected_likes)
                 user["step"] = "waiting_ff_uid"
+                user["pending_ff_uid"] = ""
                 user["pending_likes"] = selected_likes
                 user["pending_price"] = pkg_price
                 user["pending_reqs"] = pkg_reqs
@@ -2430,6 +2569,7 @@ def webhook():
                 ref_param = ref_param[4:]
 
         user["step"] = None
+        user["pending_ff_uid"] = ""
 
         seen_refs = state.setdefault("seen_referral_users", {})
         uid_str = str(tg_user_id)
@@ -2660,16 +2800,74 @@ def webhook():
             return "ok", 200
 
         ff_uid = text
-        likes = int(user.get("pending_likes", 200))
-        price = float(user.get("pending_price", calc_package_price(200)))
-        v_daily = int(user.get("pending_vip_daily", 0))
-        v_days = int(user.get("pending_vip_days", 0))
-        if v_daily > 0 and v_days > 0:
-            needed_reqs = calc_vip_total_reqs(v_daily, v_days)
-        else:
-            needed_reqs = int(user.get("pending_reqs", 0)) or calc_package_reqs(likes)
+        user["pending_ff_uid"] = ff_uid
+        user["step"] = "confirm_ff_uid"
+        save_state(state)
 
-        execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
+        info = fetch_ff_player_info(ff_uid)
+        confirm_kb = build_confirm_uid_keyboard(lang)
+
+        if info.get("ok"):
+            nick = info.get("nickname") or "—"
+            lvl = info.get("level")
+            reg = info.get("region") or PLAYER_INFO_DEFAULT_REGION
+            cur_likes = info.get("likes")
+            guild = info.get("guild")
+
+            if is_ru:
+                lvl_line = f"🏅 Уровень: <b>{lvl}</b>\n" if lvl is not None else ""
+                likes_line = f"❤️ Текущие лайки: <b>{cur_likes}</b>\n" if cur_likes is not None else ""
+                guild_line = f"🛡 Клан/Гильдия: <b>{guild}</b>\n" if guild else ""
+                check_msg = (
+                    f"🔍 <b>Проверка аккаунта Free Fire</b>\n\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
+                    f"👤 Ник: <b>{nick}</b>\n"
+                    f"{lvl_line}"
+                    f"🌍 Регион: <b>{reg}</b>\n"
+                    f"{likes_line}"
+                    f"{guild_line}\n"
+                    f"❓ <b>Это ваш аккаунт?</b>"
+                )
+            else:
+                lvl_line = f"🏅 Уровень: <b>{lvl}</b>\n" if lvl is not None else ""
+                likes_line = f"❤️ Лайкҳои ҳозира: <b>{cur_likes}</b>\n" if cur_likes is not None else ""
+                guild_line = f"🛡 Клан/Гильдия: <b>{guild}</b>\n" if guild else ""
+                check_msg = (
+                    f"🔍 <b>Санҷиши акаунти Free Fire</b>\n\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
+                    f"👤 Ном: <b>{nick}</b>\n"
+                    f"{lvl_line}"
+                    f"🌍 Регион: <b>{reg}</b>\n"
+                    f"{likes_line}"
+                    f"{guild_line}\n"
+                    f"❓ <b>Оё ин акаунт аз шумо аст?</b>"
+                )
+        else:
+            if is_ru:
+                check_msg = (
+                    f"🔍 <b>Проверка ID Free Fire</b>\n\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
+                    f"⚠️ Не удалось загрузить данные профиля сейчас (проверьте цифры ID).\n\n"
+                    f"❓ <b>Это точно ваш ID?</b>"
+                )
+            else:
+                check_msg = (
+                    f"🔍 <b>Санҷиши ID-и Free Fire</b>\n\n"
+                    f"🆔 UID: <code>{ff_uid}</code>\n"
+                    f"⚠️ Ҳоло маълумоти профил бор нашуд (рақамҳои ID-ро бодиққат санҷед).\n\n"
+                    f"❓ <b>Оё ин ID аниқ аз шумо аст?</b>"
+                )
+
+        send_message(chat_id, check_msg, confirm_kb)
+        return "ok", 200
+
+    if user.get("step") == "confirm_ff_uid":
+        msg = (
+            "👇 Пожалуйста, нажмите кнопку <b>«✅ ДА»</b> или <b>«❌ НЕТ»</b> выше:"
+            if is_ru
+            else "👇 Лутфан дар боло тугмаи <b>«✅ БАЛЕ»</b> ё <b>«❌ НЕ»</b>-ро пахш кунед:"
+        )
+        send_message(chat_id, msg, build_confirm_uid_keyboard(lang))
         return "ok", 200
 
     return "ok", 200

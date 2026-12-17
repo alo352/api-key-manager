@@ -2681,12 +2681,6 @@ def webhook():
         user["step"] = None
         save_state(state)
 
-        wait_msg = (
-            f"⏳ Отправляем лайки на ID <code>{ff_uid}</code>..."
-            if is_ru
-            else f"⏳ Ба ID-и <code>{ff_uid}</code> лайк зада шуда истодааст..."
-        )
-        send_message(chat_id, wait_msg, {"inline_keyboard": []})
         execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
         return "ok", 200
 

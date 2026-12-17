@@ -28,7 +28,6 @@ LIKE_SERVER_URL = os.environ.get("LIKE_SERVER_URL", "").strip()
 LIKE_API_KEY = os.environ.get("LIKE_API_KEY", "").strip()
 MASTER_API_URL = os.environ.get("MASTER_API_URL", LIKE_SERVER_URL).strip()
 MASTER_API_KEY = os.environ.get("MASTER_API_KEY", LIKE_API_KEY).strip()
-PLAYER_INFO_URL = os.environ.get("PLAYER_INFO_URL", "").strip()
 
 LIMIT_PER_SOMONI = float(os.environ.get("LIMIT_PER_SOMONI", "1.0"))
 REFERRAL_BONUS_SOMONI = float(os.environ.get("REFERRAL_BONUS_SOMONI", "0.0"))
@@ -952,34 +951,6 @@ def _extract_player_level(data: dict) -> str:
         if val is not None and str(val).strip():
             return str(val).strip()
     return ""
-
-
-def fetch_player_info(ff_uid: str) -> tuple[str, str]:
-    uid_clean = str(ff_uid or "").strip()
-    info_url = (os.environ.get("PLAYER_INFO_URL") or PLAYER_INFO_URL or "").strip()
-    srv, key = get_like_api_config()
-    if not uid_clean:
-        return "", ""
-    # If PLAYER_INFO_URL is explicitly configured, query it without triggering like delivery.
-    # Otherwise, if LIKE_SERVER_URL is configured, only use it if an info/check mode is supported
-    # without spending likes; wait - in standard like APIs, calling LIKE_SERVER_URL sends likes!
-    # So if PLAYER_INFO_URL is not set, we do NOT call LIKE_SERVER_URL so likes aren't spent before "Бале".
-    if not info_url:
-        return "", ""
-    params = {"uid": uid_clean}
-    if key:
-        params["key"] = key
-    try:
-        resp = requests.get(info_url, params=params, timeout=12)
-        data = resp.json()
-        if isinstance(data, dict):
-            nested = data.get("data") if isinstance(data.get("data"), dict) else data
-            nick = _extract_player_nickname(nested) or _extract_player_nickname(data)
-            lvl = _extract_player_level(nested) or _extract_player_level(data)
-            return nick, lvl
-    except Exception:
-        pass
-    return "", ""
 
 
 def call_master_api(ff_uid: str) -> dict:
@@ -2697,59 +2668,26 @@ def webhook():
             return "ok", 200
 
         ff_uid = text
-        player_nick, player_lv = fetch_player_info(ff_uid)
-        nick_display = player_nick or ("Номаълум" if not is_ru else "Неизвестно")
-        lv_display = player_lv or "—"
+        likes = int(user.get("pending_likes", 200))
+        price = float(user.get("pending_price", calc_package_price(200)))
+        v_daily = int(user.get("pending_vip_daily", 0))
+        v_days = int(user.get("pending_vip_days", 0))
+        if v_daily > 0 and v_days > 0:
+            needed_reqs = calc_vip_total_reqs(v_daily, v_days)
+        else:
+            needed_reqs = int(user.get("pending_reqs", 0)) or calc_package_reqs(likes)
 
-        user["pending_ff_uid"] = ff_uid
-        user["step"] = "confirm_ff_account"
+        user["pending_ff_uid"] = ""
+        user["step"] = None
         save_state(state)
 
-        confirm_kb = {
-            "inline_keyboard": [
-                [
-                    {"text": "✅ Да" if is_ru else "✅ Бале", "callback_data": "confirm_ff_yes"},
-                    {"text": "❌ Нет" if is_ru else "❌ Не", "callback_data": "confirm_ff_no"},
-                ],
-                [{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}],
-            ]
-        }
-
-        if is_ru:
-            confirm_msg = (
-                f"🔍 <b>Проверьте аккаунт перед отправкой лайков:</b>\n\n"
-                f"🆔 ID: <code>{ff_uid}</code>\n"
-                f"👤 Имя аккаунта: <b>{nick_display}</b>\n"
-                f"📊 LV: <b>{lv_display}</b>\n\n"
-                f"<b>Этот аккаунт ваш?</b>"
-            )
-        else:
-            confirm_msg = (
-                f"🔍 <b>Пеш аз задани лайк акаунтро санҷед:</b>\n\n"
-                f"🆔 ID: <code>{ff_uid}</code>\n"
-                f"👤 Номи акаунт: <b>{nick_display}</b>\n"
-                f"📊 LV: <b>{lv_display}</b>\n\n"
-                f"<b>Оё ин акаунт аз шумо аст?</b>"
-            )
-        send_message(chat_id, confirm_msg, confirm_kb)
-        return "ok", 200
-
-    if user.get("step") == "confirm_ff_account":
-        confirm_kb = {
-            "inline_keyboard": [
-                [
-                    {"text": "✅ Да" if is_ru else "✅ Бале", "callback_data": "confirm_ff_yes"},
-                    {"text": "❌ Нет" if is_ru else "❌ Не", "callback_data": "confirm_ff_no"},
-                ],
-                [{"text": "⬅️ Назад" if is_ru else "⬅️ Бозгашт", "callback_data": "back_main"}],
-            ]
-        }
-        msg = (
-            "👇 Пожалуйста, нажмите кнопку <b>Да</b> или <b>Нет</b> под сообщением выше:"
+        wait_msg = (
+            f"⏳ Отправляем лайки на ID <code>{ff_uid}</code>..."
             if is_ru
-            else "👇 Лутфан дар таги паёми боло тугмаи <b>Бале</b> ё <b>Не</b>-ро пахш кунед:"
+            else f"⏳ Ба ID-и <code>{ff_uid}</code> лайк зада шуда истодааст..."
         )
-        send_message(chat_id, msg, confirm_kb)
+        send_message(chat_id, wait_msg, {"inline_keyboard": []})
+        execute_like_order(chat_id, tg_user_id, ff_uid, likes, price, needed_reqs, v_daily, v_days)
         return "ok", 200
 
     return "ok", 200
